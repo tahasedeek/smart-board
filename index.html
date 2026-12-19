@@ -44,6 +44,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .top-end{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-inline-start:auto}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 14px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:.9375rem}
 .chip b{font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--ink)}
+.chip[data-state=connected]{background:#e3f6ee;color:#0b6b48}
+.chip[data-state=connecting]{background:var(--accent-soft);color:var(--accent)}
+.chip[data-state=offline]{background:#fde8e8;color:#9b1c1c}
+.link-hint{margin:10px auto 0;max-width:900px;padding:10px 14px;border-radius:12px;background:var(--accent-soft);color:var(--ink);font-size:1rem;line-height:1.6}
 button.chip{border:0}
 
 /* buttons and fields */
@@ -79,15 +83,11 @@ button.chip{border:0}
 .hero p{opacity:.95;max-width:34ch}
 .hero svg{width:78px;height:78px}
 .login-wrap{display:grid;justify-items:center;padding:0 16px 48px;margin-top:-56px;gap:16px}
-.login-card,.howto{width:min(100%,460px);position:relative;z-index:1}
+.login-card{width:min(100%,460px);position:relative;z-index:1}
 .login-card{display:grid;gap:16px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface-2);padding:5px;border-radius:14px;border:1px solid var(--line)}
 .seg button{min-height:50px;border:0;border-radius:10px;background:transparent;font-weight:800;color:var(--muted);font-size:1.0625rem}
 .seg button[aria-checked=true]{background:var(--accent);color:#fff}
-.howto{padding:0;overflow:hidden}
-.howto summary{cursor:pointer;min-height:52px;padding:14px 20px;font-family:var(--font-display);font-weight:800;font-size:1.125rem;list-style-position:inside}
-.howto ol{margin:0;padding:0 40px 18px 20px;display:grid;gap:8px;font-size:.9375rem}
-.howto-body{padding:0 20px 18px}
 
 /* layout of the two working screens */
 .app{padding:16px;display:grid;gap:16px;max-width:1400px;margin:0 auto}
@@ -193,11 +193,13 @@ button.chip{border:0}
     <div class="top-end">
       <button class="chip" id="roomChip" type="button" hidden><span data-i18n="roomLabel"></span> <b id="roomCode" dir="ltr"></b></button>
       <span class="chip" id="countChip" hidden></span>
+      <span class="chip" id="linkChip" hidden></span>
       <button class="btn" id="newRoomBtn" type="button" hidden data-i18n="newRoom"></button>
       <button class="btn ghost" id="langBtn" type="button"></button>
       <button class="btn" id="logoutBtn" type="button" hidden data-i18n="logout"></button>
     </div>
   </div>
+  <p class="link-hint" id="linkHint" hidden></p>
 </header>
 
 <!-- LOGIN -->
@@ -220,17 +222,7 @@ button.chip{border:0}
       <label class="field" id="codeWrap" hidden><span data-i18n="roomCode"></span><input class="input" id="inCode" dir="ltr" maxlength="6" autocapitalize="characters" autocomplete="off" data-i18n-ph="codePh"></label>
       <p class="err" id="loginErr" role="alert"></p>
       <button class="btn primary big block" id="loginBtn" type="button" data-i18n="enter"></button>
-      <p class="note" data-i18n="deviceNote"></p>
     </div>
-    <details class="card howto">
-      <summary data-i18n="howTitle"></summary>
-      <ol>
-        <li data-i18n="howA"></li>
-        <li data-i18n="howB"></li>
-        <li data-i18n="howC"></li>
-        <li data-i18n="howD"></li>
-      </ol>
-    </details>
   </div>
 </section>
 
@@ -337,15 +329,6 @@ button.chip{border:0}
       <p class="note" id="pEmpty" data-i18n="noStudents"></p>
     </section>
 
-    <details class="card howto">
-      <summary data-i18n="howTitle"></summary>
-      <div class="howto-body"><ol>
-        <li data-i18n="howA"></li>
-        <li data-i18n="howB"></li>
-        <li data-i18n="howC"></li>
-        <li data-i18n="howD"></li>
-      </ol></div>
-    </details>
   </aside>
 </section>
 
@@ -411,6 +394,8 @@ const PAL = ['#1b2a3c', '#2563d9', '#e5484d', '#14996a', '#f5a300', '#8e44ad'];
 const COLOR_NAMES = { ar: ['أسود','أزرق','أحمر','أخضر','أصفر','بنفسجي'], en: ['Ink','Blue','Red','Green','Yellow','Purple'] };
 const SIZES = { s: 4, m: 9, l: 18 }, HLW = { s: 16, m: 30, l: 48 }, TEXT_PX = { s: 30, m: 46, l: 72 };
 const ERASE_R = 14;
+const LIVE_MS = 30, LIVE_TTL = 8000;
+const TEACHER_GONE_MS = 25000;                  // a student stops calling the teacher 'here' after this much silence            // live stroke send throttle; remote unfinished strokes expire after this
 const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LET = ['A', 'B', 'C', 'D', 'E'];
 const STICKERS = [
@@ -427,13 +412,12 @@ const DICT = {
     appName: 'السبورة الذكية', tagline: 'سبورة تفاعلية للمعلم والطلاب، في الفصل أو من البيت',
     roleTeacher: 'معلم', roleStudent: 'طالب', name: 'الاسم', email: 'البريد الإلكتروني', emailPh: 'name@example.com',
     roomCode: 'كود الغرفة', codePh: 'مثال: K7PX3Q', enter: 'دخول',
+    link_connected: 'متصل', link_connecting: 'بيتصل…', link_offline: 'غير متصل',
+    hintSlow: 'الاتصال أخد وقت. اتأكد إن الإنترنت شغال، أو جرّب شبكة تانية، أو افتح الصفحة تاني.',
+    hintOffline: 'مفيش اتصال بالإنترنت على الجهاز ده، أو الشبكة بتمنع الاتصال المباشر. الرسم هيفضل شغال على نفس الجهاز بس.',
+    teacherGone: 'المعلم مش موجود دلوقتي. الصفحة بتحاول توصله تاني.',
+    teacherGoneShort: 'المعلم مش متصل دلوقتي',
     copyright: 'جميع حقوق الملكية محفوظة للمهندس طه صديق',
-    deviceNote: 'الدخول على هذا الجهاز فقط في النسخة التجريبية. لا يوجد تحقق من البريد ولا حسابات حقيقية بعد.',
-    howTitle: 'كيف تجرب الآن في تبويبين؟',
-    howA: 'افتح هذه الصفحة في تبويب، وسجّل دخولك كمعلم. ستظهر لك كود الغرفة فوق اللوح.',
-    howB: 'افتح تبويبًا ثانيًا في نفس المتصفح، وسجّل كطالب واكتب الكود.',
-    howC: 'من تبويب المعلم اكتب في الإملاء أو انشر سؤالًا، وشوف الطالب يستلمه فورًا.',
-    howD: 'المزامنة هنا تعمل بين التبويبات على نفس الجهاز فقط. بين أجهزة مختلفة تحتاج حساب Firebase أو Supabase.',
     logout: 'خروج', lang: 'English', roomLabel: 'الغرفة', newRoom: 'كود جديد',
     studentsCount: 'طلاب: {n}', waitingTeacher: 'في انتظار المعلم…', connected: 'متصل بالمعلم',
     teacherLeft: 'المعلم خرج من الغرفة.', noSync: 'المزامنة غير مدعومة في هذا المتصفح. لن يرى الطلاب اللوح.',
@@ -468,13 +452,12 @@ const DICT = {
     appName: 'Smart Board', tagline: 'An interactive board for teachers and students, in class or at home',
     roleTeacher: 'Teacher', roleStudent: 'Student', name: 'Name', email: 'Email', emailPh: 'name@example.com',
     roomCode: 'Room code', codePh: 'e.g. K7PX3Q', enter: 'Enter',
+    link_connected: 'Connected', link_connecting: 'Connecting…', link_offline: 'Offline',
+    hintSlow: 'Connecting is taking a while. Check the internet, try another network, or reopen the page.',
+    hintOffline: 'This device has no internet, or the network blocks direct connections. Drawing still works on this device only.',
+    teacherGone: 'The teacher is not here right now. The page keeps trying to reach them.',
+    teacherGoneShort: 'Teacher not connected now',
     copyright: 'All rights reserved © Eng. Taha Sedeek',
-    deviceNote: 'Sign-in is on this device only in this trial version. There is no email check and no real accounts yet.',
-    howTitle: 'How to try it in two tabs',
-    howA: 'Open this page in one tab and sign in as a teacher. The room code appears above the board.',
-    howB: 'Open a second tab in the same browser, sign in as a student, and type the code.',
-    howC: 'From the teacher tab, type a dictation or post a question, and watch the student tab update at once.',
-    howD: 'Live sync works between tabs of this one browser only. Between different devices you need a free Firebase or Supabase account.',
     logout: 'Sign out', lang: 'العربية', roomLabel: 'Room', newRoom: 'New code',
     studentsCount: 'Students: {n}', waitingTeacher: 'Waiting for the teacher…', connected: 'Connected to the teacher',
     teacherLeft: 'The teacher has left the room.', noSync: 'Live sync is not supported in this browser. Students will not see the board.',
@@ -517,12 +500,18 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 /* ---------- Backend adapter ----------
    Everything that stores data, signs people in or syncs live goes through this one object.
-   Today it is this device only: localStorage (with a memory fallback if storage is blocked)
-   and a BroadcastChannel, which connects tabs of the same browser.
-   To move to a real service later, keep the same method names and swap the bodies:
+   Storage: localStorage on this device (with a memory fallback if storage is blocked).
+   Live sync uses two transports at once, and a message that arrives on both is handled once:
+     1. BroadcastChannel: tabs of the same browser.
+     2. Trystero (WebRTC, no server of ours): devices anywhere. A room is keyed by the room code.
+        Signalling goes through public Nostr relays. The library loads from jsDelivr; if that fails,
+        only BroadcastChannel is left.
+   Sign-in is still device-only (no password, no email check).
+   To add real accounts later, keep the same method names and swap the bodies:
      kv, auth, rooms   -> Firebase Auth + Firestore, or Supabase Auth + tables
-     live.connect()    -> the REALTIME STUB below (Firestore onSnapshot, or Supabase channel broadcast)
-*/
+     live.connect()    -> works across devices now; Firebase or Supabase could replace this transport
+                          (Firestore onSnapshot, or a Supabase channel with broadcast) if the room must outlive the teacher's page.
+   Every message is { t, from, role, email, name, color, r, sid, mid, ... }. The transport adds r, sid and mid. */
 const Backend = (() => {
   const local = (() => { try { const k = '__sb_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
   const tabStore = (() => { try { const k = '__sb_probe'; sessionStorage.setItem(k, '1'); sessionStorage.removeItem(k); return sessionStorage; } catch (e) { return null; } })();
@@ -539,6 +528,7 @@ const Backend = (() => {
     signOut() { kv.del('session'); try { tabStore && tabStore.removeItem('sb:tab'); } catch (e) {} }
   };
   const genCode = () => { let s = ''; for (let i = 0; i < 6; i++) s += ALPH[Math.floor(Math.random() * ALPH.length)]; return s; };
+  // rooms: teachers keep their own room code on this device, so reopening the page gives the same code.
   const rooms = {
     all() { return kv.get('rooms') || {}; },
     find(code) { return code ? (this.all()[code] || null) : null; },
@@ -551,26 +541,67 @@ const Backend = (() => {
     },
     forTeacher(email) { const c = kv.get('room:' + email); return c && this.find(c) ? c : null; }
   };
+
+  // session id: unique per page load, so a reload is a new peer and its own messages are ignored
+  const SID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
   const bc = (() => { try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('smartboard-demo-v1') : null; } catch (e) { return null; } })();
   const subs = new Set();
   if (bc) bc.onmessage = (e) => subs.forEach((fn) => fn(e.data));
+
+  // Trystero: loaded on first use. Pinned version, from jsDelivr (one of the allowed script hosts).
+  const TRYSTERO_URL = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
+  const APP_ID = 'smartboard-hyv-trial-v3';
+  let trystero = null, trysteroLoad = null;
+  const loadTrystero = () => {
+    if (!trysteroLoad) trysteroLoad = import(TRYSTERO_URL).then((m) => { trystero = m; return m; }).catch(() => null);
+    return trysteroLoad;
+  };
+
   const live = {
     supported: !!bc,
-    /* REALTIME STUB (cross-device sync goes here).
-       Today: BroadcastChannel, so only tabs of this same browser hear each other.
-       Firebase: write each message to rooms/{code}/events and listen with onSnapshot.
-       Supabase: supabase.channel('room-' + code).on('broadcast', { event: 'msg' }, handler) and .send({ type: 'broadcast', event: 'msg', payload }).
-       Keep the message shape: every message is { t, from, r, ... }. */
-    connect(code, onMsg) {
-      const h = (m) => { if (m && m.r === code) onMsg(m); };
+    ready: loadTrystero,
+    /* connect(code, onMsg, onPeer)
+       onMsg(m) gets every message for this room once (duplicates from the two transports are dropped by mid).
+       onPeer('join' | 'leave') fires when another device joins or leaves the WebRTC room. */
+    connect(code, onMsg, onPeer) {
+      const seen = new Set();
+      let open = true, room = null, act = null, seq = 0;
+      const deliver = (m) => {
+        if (!open || !m || typeof m !== 'object' || m.r !== code || m.sid === SID) return;
+        if (m.mid) {
+          if (seen.has(m.mid)) return;
+          seen.add(m.mid); if (seen.size > 5000) seen.clear();
+        }
+        onMsg(m);
+      };
+      const h = (m) => deliver(m);
       subs.add(h);
+      loadTrystero().then((tr) => {
+        if (!open || !tr) return;
+        try {
+          room = tr.joinRoom({ appId: APP_ID }, 'sb-' + code);
+          act = room.makeAction('sb');
+          act.onMessage((data) => deliver(data));
+          room.onUserJoin(() => { if (onPeer) onPeer('join'); });
+          room.onUserLeave(() => { if (onPeer) onPeer('leave'); });
+        } catch (e) { room = null; act = null; }
+      });
       return {
-        send(msg) { if (bc) bc.postMessage({ ...msg, r: code }); },
-        close() { subs.delete(h); }
+        send(msg) {
+          const m = { ...msg, r: code, sid: SID, mid: SID + '-' + (++seq) + '-' + Date.now().toString(36) };
+          seen.add(m.mid);
+          if (bc) bc.postMessage(m);
+          if (act) { try { const p = act.send(m); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+        },
+        close() {
+          open = false; subs.delete(h);
+          if (room) { try { room.leave(); } catch (e) {} }
+        }
       };
     }
   };
-  return { kv, auth, rooms, live };
+  return { kv, auth, rooms, live, sid: SID };
 })();
 
 /* ---------- DOM helper ---------- */
@@ -660,12 +691,15 @@ class Board {
     this.pages = [[]]; this.p = 0;
     this.style = { tool: 'pen', color: PAL[0], size: 'm' };
     this.hist = []; this.redoS = []; this.cur = null; this.pid = null;
+    this.rlive = new Map(); this.done = new Set();   // remote strokes still being drawn; finished stroke ids
+    this.liveSent = 0; this.liveT = null; this.lastLive = 0;
+    this.sweepIV = setInterval(() => { if (this.rlive.size) this.paintLive(); }, 2000);
     this.dpr = 1; this.s = 1; this.textEl = opts.textEl || null; this.textAt = null;
     this.live.addEventListener('pointerdown', (e) => this.down(e));
     this.live.addEventListener('pointermove', (e) => this.move(e));
     this.live.addEventListener('pointerup', (e) => this.up(e));
     this.live.addEventListener('pointercancel', (e) => this.up(e));
-    this.live.addEventListener('pointerleave', () => { if (!this.cur) this.clearLive(); });
+    this.live.addEventListener('pointerleave', () => { if (!this.cur) this.paintLive(); });
     if (this.textEl) {
       this.textEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); this.commitText(); }
@@ -693,9 +727,49 @@ class Board {
     for (const st of this.pages[this.p] || []) paintStroke(this.bx, st);
   }
   clearLive() { this.lx.save(); this.lx.setTransform(1, 0, 0, 1, 0, 0); this.lx.clearRect(0, 0, this.live.width, this.live.height); this.lx.restore(); }
-  drawLive() { this.clearLive(); if (this.cur && this.cur.st) paintStroke(this.lx, this.cur.st); }
+  paintLive() {
+    this.clearLive();
+    const now = Date.now();
+    for (const [id, e] of this.rlive) {
+      if (now - e.t > LIVE_TTL) { this.rlive.delete(id); continue; }
+      if (e.p === this.p) paintStroke(this.lx, e.st);
+    }
+    if (this.cur && this.cur.st) paintStroke(this.lx, this.cur.st);
+  }
+  drawLive() { this.paintLive(); this.liveTick(); }
+  // Live strokes: the in-progress stroke is sent in small chunks (about every 30ms) so others see it while it is drawn.
+  liveTick() {
+    if (!this.cur || this.cur.erase || !this.opts.onEmit) return;
+    if (Date.now() - this.lastLive >= LIVE_MS) this.liveFlush();
+    else if (!this.liveT) this.liveT = setTimeout(() => { this.liveT = null; this.liveFlush(); }, LIVE_MS);
+  }
+  liveFlush() {
+    const c = this.cur; if (!c || !c.st || c.erase) return;
+    this.lastLive = Date.now();
+    const st = c.st, base = { t: 'live', p: this.p, id: st.id, by: st.by, tool: st.tool, c: st.c, w: st.w };
+    if (c.shape) { this.emit({ ...base, shape: true, n: 0, pts: st.pts.map((q) => q.slice()) }); return; }
+    const n = this.liveSent; if (n >= st.pts.length) return;
+    this.emit({ ...base, n, pts: st.pts.slice(n) });
+    this.liveSent = st.pts.length;
+  }
+  // a remote live chunk: start a new entry at n=0, otherwise append only when it continues the entry (gaps are ignored; the final stroke fixes them)
+  remoteLive(p, m) {
+    if (!m || !m.id || this.done.has(m.id)) return;
+    if (this.cur && this.cur.st && this.cur.st.id === m.id) return;
+    let e = this.rlive.get(m.id);
+    if (m.shape) {
+      if (!e) { e = { p, t: 0, st: { id: m.id, by: m.by, tool: m.tool, c: m.c, w: m.w, pts: [] } }; this.rlive.set(m.id, e); }
+      e.st.pts = m.pts;
+    } else {
+      if (!e) { if (m.n !== 0) return; e = { p, t: 0, st: { id: m.id, by: m.by, tool: m.tool, c: m.c, w: m.w, pts: [] } }; this.rlive.set(m.id, e); }
+      if (e.st.pts.length !== m.n) return;
+      e.st.pts.push(...m.pts);
+    }
+    e.t = Date.now(); e.p = p;
+    if (p === this.p) this.paintLive();
+  }
   cursorAt(x, y) {
-    this.clearLive(); this.lx.save(); this.lx.setTransform(this.dpr * this.s, 0, 0, this.dpr * this.s, 0, 0);
+    this.paintLive(); this.lx.save(); this.lx.setTransform(this.dpr * this.s, 0, 0, this.dpr * this.s, 0, 0);
     this.lx.strokeStyle = '#1b2a3c'; this.lx.lineWidth = 2; this.lx.beginPath(); this.lx.arc(x, y, ERASE_R, 0, Math.PI * 2); this.lx.stroke(); this.lx.restore();
   }
   pt(e) { const r = this.live.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH]; }
@@ -705,6 +779,7 @@ class Board {
     if (this.base.width !== Math.round(this.wrap.clientWidth * Math.min(window.devicePixelRatio || 1, 3))) this.resize();
     const [x, y] = this.pt(e); const tool = this.style.tool;
     if (tool === 'text') { this.openText(x, y); return; }
+    this.liveSent = 0; this.lastLive = 0;
     this.live.setPointerCapture(e.pointerId); this.pid = e.pointerId;
     if (tool === 'erase') { this.cur = { erase: true, last: [x, y], removed: [] }; this.eraseSeg(x, y, x, y); this.cursorAt(x, y); return; }
     const shape = !(tool === 'pen' || tool === 'hl');
@@ -735,7 +810,8 @@ class Board {
     if (!this.cur || e.pointerId !== this.pid) return;
     const c = this.cur; this.cur = null; this.pid = null;
     try { this.live.releasePointerCapture(e.pointerId); } catch (_) {}
-    this.clearLive();
+    clearTimeout(this.liveT); this.liveT = null;
+    this.paintLive();
     if (c.erase) {
       if (c.removed.length) {
         this.hist.push({ k: 'rm', p: this.p, s: c.removed }); this.redoS = [];
@@ -791,8 +867,12 @@ class Board {
   changed() { if (this.opts.onChange) this.opts.onChange(this); }
   setPages(pages, p) { this.pages = pages && pages.length ? pages : [[]]; this.p = clamp(p || 0, 0, this.pages.length - 1); this.hist = []; this.redoS = []; this.cur = null; this.clearLive(); this.redraw(); this.changed(); }
   setPage(i) { this.ensure(i); this.p = i; this.cur = null; this.clearLive(); this.redraw(); this.changed(); }
-  remoteStroke(p, s) { const pg = this.ensure(p); if (pg.some((x) => x.id === s.id)) return false; pg.push(s); if (p === this.p) this.redraw(); this.changed(); return true; }
-  remoteErase(p, ids) { this.pages[p] = (this.pages[p] || []).filter((s) => !ids.includes(s.id)); if (p === this.p) this.redraw(); this.changed(); }
+  remoteStroke(p, s) {
+    this.rlive.delete(s.id); this.done.add(s.id); if (this.done.size > 5000) this.done.clear();
+    const pg = this.ensure(p); if (pg.some((x) => x.id === s.id)) { if (p === this.p) this.paintLive(); return false; }
+    pg.push(s); if (p === this.p) { this.redraw(); this.paintLive(); } this.changed(); return true;
+  }
+  remoteErase(p, ids) { this.pages[p] = (this.pages[p] || []).filter((s) => !ids.includes(s.id)); if (p === this.p) { this.redraw(); this.paintLive(); } this.changed(); }
   removeOwned(p, ids, owner) {
     const list = this.pages[p] || [];
     const gone = list.filter((s) => ids.includes(s.id) && s.by === owner);
@@ -809,15 +889,16 @@ class Board {
 let screen = 'login';
 let ME = null, roomCode = null, conn = null, LOGIN_ROLE = 'teacher';
 let TB = null, SB = null;                       // teacher board, student board
-const T = { allow: false, dict: null, q: null, closed: false, reveal: false, resp: new Map(), roster: new Map() };
-const S = { connected: false, allow: false, q: null, qClosed: false, qReveal: false, myAns: null, mark: null, stars: 0, helloTimer: null };
+const T = { allow: false, dict: null, q: null, closed: false, reveal: false, resp: new Map(), roster: new Map(), stars: new Map(), hbTimer: null };
+const S = { connected: false, teacherGone: false, allow: false, q: null, qClosed: false, qReveal: false, myAns: null, mark: null, stars: 0, helloTimer: null, lastTeacher: 0, lastHb: 0 };
 let dictTO = null, dictIV = null, toastTO = null;
 
 const activeBoard = () => screen === 'teacher' ? TB : (screen === 'student' ? SB : null);
 const studentColor = (email) => { let n = 0; for (const ch of email) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return PAL[1 + (n % (PAL.length - 1))]; };
 const sLabel = (sd) => lang === 'ar' ? sd.ar : sd.en;
 
-function send(m) { if (conn) conn.send({ from: ME ? ME.email : '', ...m }); }
+// Every message carries who sent it, so the other side can tell a teacher from a student.
+function send(m) { if (conn && ME) conn.send({ from: ME.email, name: ME.name, role: ME.role, color: ME.color, ...m }); }
 
 /* ---------- small UI helpers ---------- */
 function toast(msg) {
@@ -878,7 +959,7 @@ function showScreen(name) {
   $('#sLogin').hidden = name !== 'login';
   $('#sTeacher').hidden = name !== 'teacher';
   $('#sStudent').hidden = name !== 'student';
-  renderRoom(); syncTools(); syncButtons();
+  renderRoom(); syncTools(); syncButtons(); renderLink();
   requestAnimationFrame(() => { if (TB) TB.resize(); if (SB) SB.resize(); });
   window.scrollTo(0, 0);
 }
@@ -893,7 +974,7 @@ function renderRoom() {
 function renderStars() { $('#sStarN').textContent = String(S.stars); }
 function renderConn() {
   const el = $('#sConn');
-  el.textContent = S.connected ? t('connected') : t('waitingTeacher');
+  el.textContent = S.connected ? t('connected') : (S.teacherGone ? t('teacherGoneShort') : t('waitingTeacher'));
   el.className = S.connected ? 'label ok-dot' : 'label pulse';
   const lock = $('#sLock');
   lock.textContent = !S.connected ? t('lockWaiting') : (S.allow ? t('lockOn') : t('lockOff'));
@@ -919,14 +1000,21 @@ function syncButtons() {
 function renderPeople() {
   const list = $('#pList'); list.replaceChildren();
   const arr = [...T.roster.values()];
+  // Two students with the same name get (1) and (2), so the teacher can tell them apart.
+  const total = new Map(); arr.forEach((r) => total.set(r.name, (total.get(r.name) || 0) + 1));
+  const seen = new Map(), labelOf = new Map();
+  arr.forEach((r) => {
+    if (total.get(r.name) > 1) { const n = (seen.get(r.name) || 0) + 1; seen.set(r.name, n); labelOf.set(r.sid, r.name + ' (' + n + ')'); }
+    else labelOf.set(r.sid, r.name);
+  });
   arr.forEach((r) => list.append(h('li', {},
     h('span', { class: 'dot', style: 'background:' + r.color }),
-    h('span', { class: 'grow-txt' }, h('strong', { text: r.name }), h('span', { class: 'email', text: r.email })),
-    h('span', { class: 'count-badge', text: '⭐ ' + r.stars })
+    h('span', { class: 'grow-txt' }, h('strong', { text: labelOf.get(r.sid) }), h('span', { class: 'email', text: r.email })),
+    h('span', { class: 'count-badge', text: '⭐ ' + (T.stars.get(r.email) || 0) })
   )));
   $('#pEmpty').hidden = arr.length > 0;
   const sel = $('#pTarget'), cur = sel.value;
-  sel.replaceChildren(h('option', { value: 'all', text: t('allClass') }), ...arr.map((r) => h('option', { value: r.email, text: r.name })));
+  sel.replaceChildren(h('option', { value: 'all', text: t('allClass') }), ...arr.map((r) => h('option', { value: r.sid, text: labelOf.get(r.sid) })));
   if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
   $('#countChip').textContent = t('studentsCount', { n: arr.length });
 }
@@ -951,21 +1039,21 @@ function renderQTeacher() {
   }
   box.append(h('p', { class: 'label', text: t('qCount', { n: list.length }) }));
   if (!list.length) box.append(h('p', { class: 'note', text: t('qNoAnswers') }));
-  list.forEach(([email, r]) => {
+  list.forEach(([sid, r]) => {
     const who = h('div', { class: 'resp-who' }, h('strong', { text: r.name }),
       q.kind === 'mc' ? h('span', { class: 'label', text: LET[r.choice] || '' }) : h('span', { class: 'resp-text', text: r.text }));
     const row = h('div', { class: 'resp' }, who);
     if (q.kind === 'mc') { if (r.ok !== null && r.ok !== undefined) row.append(h('span', { class: 'mark', text: r.ok ? '✅' : '❌' })); }
     else {
-      row.append(h('button', { class: 'btn mini' + (r.ok === true ? ' on' : ''), type: 'button', 'aria-label': 'ok', onclick: () => markResp(email, true), text: '✅' }));
-      row.append(h('button', { class: 'btn mini' + (r.ok === false ? ' on' : ''), type: 'button', 'aria-label': 'no', onclick: () => markResp(email, false), text: '❌' }));
+      row.append(h('button', { class: 'btn mini' + (r.ok === true ? ' on' : ''), type: 'button', 'aria-label': 'ok', onclick: () => markResp(sid, true), text: '✅' }));
+      row.append(h('button', { class: 'btn mini' + (r.ok === false ? ' on' : ''), type: 'button', 'aria-label': 'no', onclick: () => markResp(sid, false), text: '❌' }));
     }
     box.append(row);
   });
 }
-function markResp(email, ok) {
-  const r = T.resp.get(email); if (!r || !T.q) return;
-  r.ok = ok; send({ t: 'mark', qid: T.q.id, to: email, ok });
+function markResp(sid, ok) {
+  const r = T.resp.get(sid); if (!r || !T.q) return;
+  r.ok = ok; send({ t: 'mark', qid: T.q.id, to: sid, ok });
   renderQTeacher();
 }
 function renderSQ() {
@@ -1029,26 +1117,85 @@ function buildPalette() {
   });
 }
 
+/* ---------- link status ---------- */
+const NET = { relay: null, lib: null, last: '', since: 0, hintTO: null };
+const RELAYS = ['wss://relay.primal.net', 'wss://relay.snort.social', 'wss://nostr.data.haus'];
+// One public relay answering is enough for the devices to find each other. Re-checked every 30s while it fails.
+function probeRelays() {
+  let done = false, pending = RELAYS.length;
+  const socks = [];
+  const finish = (ok) => {
+    if (done) return; done = true;
+    socks.forEach((s) => { try { s.close(); } catch (e) {} });
+    NET.relay = ok; renderLink();
+  };
+  const timer = setTimeout(() => finish(false), 6000);
+  RELAYS.forEach((u) => {
+    let dead = false;
+    const fail = () => { if (dead) return; dead = true; if (--pending <= 0) { clearTimeout(timer); finish(false); } };
+    try {
+      const ws = new WebSocket(u); socks.push(ws);
+      ws.onopen = () => { clearTimeout(timer); finish(true); };
+      ws.onerror = fail; ws.onclose = fail;
+    } catch (e) { fail(); }
+  });
+}
+function linkState() {
+  if (!navigator.onLine) return 'offline';
+  if (ME && ME.role === 'student' && S.connected) return 'connected';
+  if (NET.lib === false || NET.relay === false) return 'offline';
+  if (NET.lib === true && NET.relay === true) return ME && ME.role === 'teacher' ? 'connected' : 'connecting';
+  return 'connecting';
+}
+function renderLink() {
+  const chip = $('#linkChip'), hint = $('#linkHint');
+  clearTimeout(NET.hintTO);
+  if (!ME || screen === 'login') { chip.hidden = true; hint.hidden = true; return; }
+  const st = linkState();
+  if (st !== NET.last) { NET.last = st; NET.since = Date.now(); }
+  chip.hidden = false; chip.dataset.state = st; chip.textContent = t('link_' + st);
+  let msg = '';
+  if (ME.role === 'student' && S.teacherGone) msg = t('teacherGone');
+  else if (st === 'offline') msg = t('hintOffline');
+  else if (st === 'connecting') {
+    const wait = Date.now() - NET.since;
+    if (wait > 25000) msg = t('hintSlow');
+    else NET.hintTO = setTimeout(renderLink, 25500 - wait);
+  }
+  hint.textContent = msg; hint.hidden = !msg;
+}
+
 /* ---------- teacher ---------- */
+const PRUNE_MS = 35000;                          // a student not heard from for this long leaves the list
 function resetTeacher() {
-  T.allow = false; T.dict = null; T.q = null; T.closed = false; T.reveal = false; T.resp = new Map(); T.roster = new Map();
+  T.allow = false; T.dict = null; T.q = null; T.closed = false; T.reveal = false;
+  T.resp = new Map(); T.roster = new Map(); T.stars = new Map();
   showDict({ on: false });
   $('#tAllow').checked = false;
   TB.setPages([[]], 0);
 }
 function teacherConnect(code) {
   roomCode = code;
-  conn = Backend.live.connect(code, onTeacherMsg);
+  conn = Backend.live.connect(code, onTeacherMsg, (kind) => { if (kind === 'join') send({ t: 'who' }); });
 }
 function startTeacher(user, code) {
   teardown();
   ME = user; resetTeacher();
   TB.style.color = PAL[0];
   teacherConnect(code);
+  startTeacherTimer();
   showScreen('teacher');
   renderPeople(); renderQTeacher(); renderDictStatus();
   send({ t: 'who' });
-  if (!Backend.live.supported) toast(t('noSync'));
+}
+function startTeacherTimer() {
+  clearInterval(T.hbTimer);
+  T.hbTimer = setInterval(() => { send({ t: 'hb' }); pruneRoster(); }, 8000);
+}
+function pruneRoster() {
+  const now = Date.now(); let gone = false;
+  for (const [sid, r] of T.roster) if (now - r.seen > PRUNE_MS) { T.roster.delete(sid); gone = true; }
+  if (gone) { renderPeople(); renderQTeacher(); }
 }
 function newRoom() {
   if (!ME || ME.role !== 'teacher') return;
@@ -1056,35 +1203,59 @@ function newRoom() {
   const code = Backend.rooms.create(ME);
   resetTeacher();
   teacherConnect(code);
-  renderRoom(); renderPeople(); renderQTeacher(); renderDictStatus(); syncButtons();
+  renderRoom(); renderPeople(); renderQTeacher(); renderDictStatus(); syncButtons(); renderLink();
   send({ t: 'who' });
 }
-function snapshot(email) {
-  const r = T.resp.get(email);
+// Full state for a student who has just joined (or come back): every page, the lock, the open question, dictation.
+function snapshot(sid) {
+  const r = T.resp.get(sid);
   const d = T.dict && (!T.dict.until || T.dict.until > Date.now())
     ? { on: true, text: T.dict.text, sec: T.dict.until ? Math.ceil((T.dict.until - Date.now()) / 1000) : 0, speak: false }
     : null;
   return { pages: TB.pages, p: TB.p, allow: T.allow, dict: d, q: qPublic(T.reveal), closed: T.closed, reveal: T.reveal, mk: r && r.ok !== null && r.ok !== undefined ? r.ok : null };
 }
+// A student who reloads or reconnects gets a new session id. Replace the old roster row for the same email,
+// and move their answer over so they are counted once.
+function dropStaleSid(m) {
+  let changed = false;
+  for (const [sid, r] of T.roster) {
+    if (sid === m.sid || r.email !== m.from) continue;
+    T.roster.delete(sid); changed = true;
+    const old = T.resp.get(sid);
+    if (old) { T.resp.delete(sid); T.resp.set(m.sid, { ...old, sid: m.sid }); }
+  }
+  return changed;
+}
 function onTeacherMsg(m) {
+  if (m.role !== 'student') return;              // only students talk to the teacher page
+  const now = Date.now();
+  const known = T.roster.get(m.sid);
+  if (known) known.seen = now;
   switch (m.t) {
-    case 'hello': {
-      const prev = T.roster.get(m.from);
-      T.roster.set(m.from, { email: m.from, name: (m.u && m.u.name) || m.from, color: (m.u && m.u.color) || PAL[1], stars: prev ? prev.stars : 0 });
-      send({ t: 'state', to: m.from, s: snapshot(m.from) });
-      renderPeople();
+    case 'hello': case 'hb': {
+      if (!known && m.t === 'hello' && dropStaleSid(m)) renderQTeacher();
+      if (known) { known.name = m.name || known.name; known.color = m.color || known.color; }
+      else { T.roster.set(m.sid, { sid: m.sid, email: m.from, name: m.name || m.from, color: m.color || PAL[1], seen: now }); renderPeople(); }
+      if (m.t === 'hello' || !known) send({ t: 'state', to: m.sid, s: snapshot(m.sid) });
       break;
     }
-    case 'leave': T.roster.delete(m.from); renderPeople(); break;
+    case 'leave': if (T.roster.delete(m.sid)) renderPeople(); break;
     case 'ans': {
       const q = T.q;
       if (!q || m.qid !== q.id || T.closed) break;
-      const prev = T.resp.get(m.from) || {};
+      const prev = T.resp.get(m.sid) || {};
       const choice = q.kind === 'mc' ? m.choice : null;
       const ok = (q.kind === 'mc' && q.correct !== null && q.correct !== undefined) ? (m.choice === q.correct) : (prev.ok ?? null);
-      T.resp.set(m.from, { name: m.name || m.from, choice, text: m.text || '', ok });
-      if (!T.roster.has(m.from)) T.roster.set(m.from, { email: m.from, name: m.name || m.from, color: PAL[1], stars: 0 });
-      renderQTeacher(); renderPeople();
+      T.resp.set(m.sid, { sid: m.sid, name: m.name || m.from, choice, text: m.text || '', ok });
+      if (!known) { T.roster.set(m.sid, { sid: m.sid, email: m.from, name: m.name || m.from, color: PAL[1], seen: now }); renderPeople(); }
+      renderQTeacher();
+      break;
+    }
+    case 'live': {
+      if (!T.allow || !m.id || !Array.isArray(m.pts)) break;
+      const msg = { t: 'live', p: m.p, id: m.id, by: m.from, tool: m.tool, c: m.c, w: m.w, shape: m.shape, n: m.n, pts: m.pts };
+      TB.remoteLive(m.p, msg);
+      send(msg);                                  // relay to everyone else
       break;
     }
     case 'stroke': {
@@ -1094,6 +1265,7 @@ function onTeacherMsg(m) {
       break;
     }
     case 'erase': {
+      if (!T.allow) break;
       const gone = TB.removeOwned(m.p, m.ids || [], m.from);
       if (gone.length) send({ t: 'erase', p: m.p, ids: gone });
       break;
@@ -1150,8 +1322,9 @@ function qNew() { T.q = null; T.resp = new Map(); T.closed = false; T.reveal = f
 function sendSticker(k) {
   const to = $('#pTarget').value || 'all';
   send({ t: 'sticker', to, k });
-  if (to === 'all') T.roster.forEach((r) => { r.stars++; });
-  else { const r = T.roster.get(to); if (r) r.stars++; }
+  const addStar = (r) => T.stars.set(r.email, (T.stars.get(r.email) || 0) + 1);
+  if (to === 'all') T.roster.forEach(addStar);
+  else { const r = T.roster.get(to); if (r) addStar(r); }
   popSticker(STICKERS[k].e, sLabel(STICKERS[k]));
   chime(); renderPeople();
 }
@@ -1160,20 +1333,32 @@ function sendSticker(k) {
 function startStudent(user, code) {
   teardown();
   ME = user; roomCode = code;
-  S.connected = false; S.allow = false; S.q = null; S.myAns = null; S.mark = null; S.qClosed = false; S.qReveal = false;
+  S.connected = false; S.teacherGone = false; S.allow = false; S.q = null; S.myAns = null; S.mark = null; S.qClosed = false; S.qReveal = false;
+  S.lastTeacher = 0; S.lastHb = 0;
   S.stars = Backend.kv.get('stars:' + code + ':' + user.email) || 0;
-  SB.style.color = user.color; SB.setPages([[]], 0);
-  conn = Backend.live.connect(code, onStudentMsg);
+  SB.style.color = user.color; SB.setPages([[]], 0); SB.rlive.clear(); SB.done.clear();
+  conn = Backend.live.connect(code, onStudentMsg, (kind) => { if (kind === 'join' && !S.connected) hello(); });
   showScreen('student');
   renderStars(); renderSQ(); renderConn();
   hello();
   startHelloTimer();
-  if (!Backend.live.supported) toast(t('noSync'));
 }
-function hello() { send({ t: 'hello', u: { name: ME.name, color: ME.color } }); }
+function hello() { S.lastHb = Date.now(); send({ t: 'hello' }); }
+function hb() { S.lastHb = Date.now(); send({ t: 'hb' }); }
 function startHelloTimer() {
   clearInterval(S.helloTimer);
-  S.helloTimer = setInterval(() => { if (!S.connected) hello(); }, 2000);
+  S.helloTimer = setInterval(studentTick, 2000);
+}
+// Every 2s: keep asking until the teacher answers; once connected, keep a heartbeat and notice if the teacher goes quiet.
+function studentTick() {
+  if (!ME || ME.role !== 'student') return;
+  if (!S.connected) { hello(); return; }
+  if (Date.now() - S.lastTeacher > TEACHER_GONE_MS) { setTeacherGone(); hello(); return; }
+  if (Date.now() - S.lastHb > 8000) hb();
+}
+function setTeacherGone() {
+  S.connected = false; S.teacherGone = true;
+  renderConn(); renderLink();
 }
 function setQ(q, closed, reveal) {
   if (!q) S.q = null;
@@ -1192,29 +1377,32 @@ function gainStar(k) {
   popSticker(sd.e, sLabel(sd)); chime(); toast(t('starsGot'));
 }
 function onStudentMsg(m) {
-  if (m.to && m.to !== 'all' && ME && m.to !== ME.email) return;
+  if (m.role !== 'teacher') return;               // the teacher is the only authority
+  S.lastTeacher = Date.now();
+  if (m.to && m.to !== 'all' && m.to !== Backend.sid) return;
   switch (m.t) {
     case 'who': hello(); break;
     case 'state': {
-      S.connected = true; clearInterval(S.helloTimer);
+      S.connected = true; S.teacherGone = false;
       SB.setPages(m.s.pages, m.s.p);
       setAllow(m.s.allow);
       setQ(m.s.q, m.s.closed, m.s.reveal);
       if (m.s.mk !== null && m.s.mk !== undefined) { S.mark = m.s.mk; renderSQ(); }
       showDict(m.s.dict ? { on: true, text: m.s.dict.text, sec: m.s.dict.sec, speak: false } : { on: false });
-      renderConn(); syncButtons();
+      renderConn(); renderLink(); syncButtons();
       break;
     }
     case 'page': SB.ensure(m.n - 1); SB.setPage(m.p); syncButtons(); break;
     case 'stroke': if (m.s) SB.remoteStroke(m.p, m.s); break;
+    case 'live': SB.remoteLive(m.p, m); break;
     case 'erase': SB.remoteErase(m.p, m.ids || []); break;
     case 'allow': setAllow(m.v); break;
     case 'dict': showDict(m); break;
     case 'q': setQ(m.q, m.closed, m.reveal); break;
-    case 'mark': if (m.to === ME.email) { S.mark = !!m.ok; renderSQ(); } break;
-    case 'sticker': if (m.to === 'all' || m.to === ME.email) gainStar(m.k); break;
+    case 'mark': S.mark = !!m.ok; renderSQ(); break;
+    case 'sticker': if (m.to === 'all' || m.to === Backend.sid) gainStar(m.k); break;
     case 'bye':
-      S.connected = false; renderConn(); startHelloTimer();
+      setTeacherGone();
       toast(t('teacherLeft'));
       break;
   }
@@ -1222,13 +1410,13 @@ function onStudentMsg(m) {
 
 /* ---------- session ---------- */
 function teardown() {
-  clearInterval(S.helloTimer);
+  clearInterval(S.helloTimer); clearInterval(T.hbTimer);
   if (conn) {
     if (ME && ME.role === 'teacher') send({ t: 'bye' });
     else if (ME) send({ t: 'leave' });
     conn.close(); conn = null;
   }
-  S.connected = false;
+  S.connected = false; S.teacherGone = false;
   showDict({ on: false });
 }
 function logout() {
@@ -1253,7 +1441,7 @@ function doLogin() {
     startTeacher(user, c);
   } else {
     if (!code) { err.textContent = t('errCode'); return; }
-    if (!Backend.rooms.find(code)) { err.textContent = t('errRoom'); return; }
+    // No check here: the room is found by joining it over the network. If nobody answers, the page says so.
     const user = { email, name, role: 'student', color: studentColor(email) };
     Backend.auth.signIn(user);
     startStudent(user, code);
@@ -1420,9 +1608,15 @@ function init() {
     }
   });
 
+  // link status: is the network part ready, and can we reach a public relay
+  Backend.live.ready().then((m) => { NET.lib = !!m; renderLink(); });
+  window.addEventListener('online', renderLink);
+  window.addEventListener('offline', renderLink);
+  probeRelays();
+  setInterval(() => { if (!NET.relay) probeRelays(); }, 30000);
+
   applyI18n();
   showScreen('login');
-  if (!Backend.live.supported) { /* warned on entry */ }
 }
 init();
 })();
