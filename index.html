@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="hyv-type" content="tool">
+<meta name="hyv-layout" content="document">
+<meta name="hyv-look" content="own">
+<meta name="color-scheme" content="light">
+<title>السبورة الذكية · Smart Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;800&family=Cairo:wght@400;600;700;800&display=swap">
+<style>
+/* Concept: a bright classroom tool. Chalk-blue accent, a clean white board with a faint grid,
+   sunny stars for praise, and big touch targets for teachers and kids on tablets. */
+:root{
+  --bg:#eef4f9; --surface:#ffffff; --surface-2:#f4f8fb; --ink:#1b2a3c; --muted:#56677c; --line:#d3e0eb;
+  --accent:#2563d9; --accent-ink:#ffffff; --accent-soft:#e3ecfc;
+  --sun:#f5a300; --sun-ink:#2b1c00; --sun-soft:#fff2cc;
+  --mint:#127f5a; --mint-soft:#dcf4e9;
+  --coral:#c93232; --coral-soft:#fde3e3;
+  --board:#fffdf7; --board-edge:#d8d1bb;
+  --font-display:"Baloo Bhaijaan 2","Cairo",system-ui,sans-serif; --font-text:"Cairo",system-ui,sans-serif;
+  --r:16px; --r-sm:11px; --shadow:0 1px 2px rgba(27,42,60,.06),0 8px 22px rgba(27,42,60,.08);
+}
+*{box-sizing:border-box}
+html{font-size:16px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--font-text);min-height:100%}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--font-display);margin:0;line-height:1.2;text-wrap:balance}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* top bar */
+.topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line)}
+.topbar-in{display:flex;align-items:center;gap:10px;padding:8px 16px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:800;font-size:1.25rem}
+.brand svg{width:36px;height:36px;flex:none}
+.top-end{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-inline-start:auto}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 14px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:.9375rem}
+.chip b{font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--ink)}
+button.chip{border:0}
+
+/* buttons and fields */
+.btn{min-height:44px;padding:8px 16px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--surface);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .06s,background .15s}
+.btn:hover{background:var(--surface-2)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:#1d54c0}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.big{min-height:54px;font-size:1.125rem}
+.btn.block{width:100%}
+.btn.mini{min-width:44px;padding:0 8px}
+.btn.mini.on{background:var(--accent-soft);border-color:var(--accent)}
+.btn.bad{color:var(--coral)}
+.input{min-height:44px;width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:var(--r-sm);background:#fff;font-size:1rem;color:var(--ink);font-weight:400}
+.input:focus{border-color:var(--accent)}
+.input.num{width:min(100%,112px)}
+.field{display:grid;gap:6px;font-weight:700;font-size:.875rem;color:var(--muted);min-width:0}
+.opt{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:var(--r-sm);cursor:pointer;font-weight:700;background:#fff}
+.opt input{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.err{color:var(--coral);font-weight:700;font-size:.9375rem;min-height:1.4em}
+.note{font-size:.875rem;color:var(--muted);text-align:center}
+.label{font-size:.8125rem;font-weight:700;color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.card{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:22px}
+
+/* login */
+.hero{background:var(--accent);color:#fff;padding:36px 16px 80px;text-align:center;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.2) 1.5px,transparent 2px);background-size:22px 22px}
+.hero-in{position:relative;display:grid;justify-items:center;gap:10px}
+.hero h1{font-size:2.75rem;font-weight:800}
+.hero p{opacity:.95;max-width:34ch}
+.hero svg{width:78px;height:78px}
+.login-wrap{display:grid;justify-items:center;padding:0 16px 48px;margin-top:-56px;gap:16px}
+.login-card,.howto{width:min(100%,460px);position:relative;z-index:1}
+.login-card{display:grid;gap:16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface-2);padding:5px;border-radius:14px;border:1px solid var(--line)}
+.seg button{min-height:50px;border:0;border-radius:10px;background:transparent;font-weight:800;color:var(--muted);font-size:1.0625rem}
+.seg button[aria-checked=true]{background:var(--accent);color:#fff}
+.howto{padding:0;overflow:hidden}
+.howto summary{cursor:pointer;min-height:52px;padding:14px 20px;font-family:var(--font-display);font-weight:800;font-size:1.125rem;list-style-position:inside}
+.howto ol{margin:0;padding:0 40px 18px 20px;display:grid;gap:8px;font-size:.9375rem}
+.howto-body{padding:0 20px 18px}
+
+/* layout of the two working screens */
+.app{padding:16px;display:grid;gap:16px;max-width:1400px;margin:0 auto}
+@media (min-width:1000px){.app{grid-template-columns:minmax(0,1fr) 352px;align-items:start;padding:20px 24px}}
+.stage{display:grid;gap:12px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
+.tool{width:46px;height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink);padding:0}
+.tool svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tool[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.sw{width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center;border-radius:50%;padding:0}
+.sw i{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.sw[aria-pressed=true] i{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
+.sz{width:44px;height:44px;border:1.5px solid transparent;border-radius:12px;background:#fff;display:grid;place-items:center;padding:0;color:var(--ink)}
+.sz i{width:var(--d);height:var(--d);border-radius:50%;background:currentColor}
+.sz[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.plain-btn{border-radius:12px}
+
+/* the board */
+.board{position:relative;width:100%;aspect-ratio:4/3;background-color:var(--board);background-image:radial-gradient(#e7e0cc 1px,transparent 1.4px);background-size:26px 26px;border:1px solid var(--board-edge);border-radius:14px;overflow:hidden;container-type:inline-size;box-shadow:0 3px 0 var(--board-edge),var(--shadow);touch-action:none;user-select:none;-webkit-user-select:none}
+.board canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.board .cv-live{cursor:crosshair}
+.board.is-locked .cv-live{cursor:not-allowed}
+.text-in{position:absolute;min-width:120px;max-width:90%;background:rgba(255,255,255,.75);border:0;border-bottom:2px dashed var(--accent);outline:none;padding:0 4px;margin:0;font-weight:700;font-family:var(--font-text);line-height:1.15;z-index:4;touch-action:manipulation}
+.dict{position:absolute;inset-inline:4%;top:4%;display:grid;justify-items:center;pointer-events:none;z-index:3}
+.dict-card{background:#fff;border:2px solid var(--ink);border-radius:18px;padding:.5em 1.1em;max-width:100%;box-shadow:0 5px 0 rgba(27,42,60,.12);text-align:center}
+.dict-p{font-family:var(--font-display);font-weight:800;font-size:clamp(16px,7cqw,64px);line-height:1.25;overflow-wrap:anywhere}
+.dict-t{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-top:2px;min-height:1em}
+.lock{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--muted);background:var(--surface-2);padding:8px 12px;border-radius:var(--r-sm);min-height:44px;margin:0}
+
+/* side panels */
+.side{display:grid;gap:14px;min-width:0;align-content:start}
+.panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;display:grid;gap:12px;min-width:0}
+.panel h3{font-size:1.25rem}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs button{min-height:46px;border:0;background:transparent;border-radius:10px;font-weight:700;color:var(--muted);padding:4px 6px;font-size:.9375rem}
+.tabs button[aria-selected=true]{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(27,42,60,.14)}
+.qedit{display:grid;gap:8px}
+.qrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.qrow input[type=radio]{width:24px;height:24px;accent-color:var(--mint);margin:0 6px}
+.bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-weight:700}
+.meter{grid-column:1/-1;height:12px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.meter i{display:block;height:100%;width:var(--w,0%);background:var(--accent);border-radius:999px;transition:width .3s}
+.meter.ok i{background:var(--mint)}
+.resp{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-sm);background:var(--surface-2);min-height:48px;flex-wrap:wrap}
+.resp-who{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.resp-text{overflow-wrap:anywhere}
+.mark{font-size:1.25rem}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.plist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-sm);background:var(--surface-2);min-height:48px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.grow-txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.email{direction:ltr;display:block;font-size:.8125rem;color:var(--muted)}
+.count-badge{font-weight:800;color:var(--sun-ink);background:var(--sun-soft);border-radius:999px;padding:2px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stickers{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.sticker{min-height:52px;background:#fff;border:1.5px solid var(--line);border-radius:var(--r-sm);font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;font-size:1rem;transition:transform .06s}
+.sticker:active{transform:scale(.96)}
+.st-e{font-size:1.5rem;line-height:1}
+.stars-badge{display:flex;align-items:center;gap:12px;background:var(--sun-soft);border-radius:var(--r);padding:14px 18px}
+.star-big{font-size:2.25rem;line-height:1}
+.star-n{font-family:var(--font-display);font-weight:800;font-size:2.25rem;line-height:1;font-variant-numeric:tabular-nums}
+.qtext{font-size:1.125rem;font-weight:700;overflow-wrap:anywhere}
+.qopts{display:grid;gap:8px}
+.qopt{min-height:54px;text-align:start;display:flex;gap:10px;align-items:center;padding:8px 12px;border:2px solid var(--line);border-radius:var(--r-sm);background:#fff;font-weight:700;font-size:1.0625rem;overflow-wrap:anywhere}
+.qopt:disabled{opacity:1;cursor:default}
+.qopt .lt{width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none;font-weight:800}
+.qopt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.qopt.right{border-color:var(--mint);background:var(--mint-soft)}
+.qopt.wrong{border-color:var(--coral);background:var(--coral-soft)}
+.status{font-weight:700;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface-2);color:var(--muted);margin:0}
+.status.good{background:var(--mint-soft);color:var(--mint)}
+.status.bad{background:var(--coral-soft);color:var(--coral)}
+.pulse{color:var(--accent)}
+.pulse::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);margin-inline-end:8px;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.ok-dot::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mint);margin-inline-end:8px}
+
+/* page bar */
+.pager-lbl{font-weight:800;min-width:9ch;text-align:center;font-variant-numeric:tabular-nums}
+.switch{margin-inline-start:auto}
+
+/* stickers that fly up */
+.fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60}
+.pop{position:absolute;bottom:12%;display:grid;justify-items:center;gap:6px;animation:rise 2.4s ease-out forwards;text-align:center}
+.pop-e{font-size:64px;line-height:1;filter:drop-shadow(0 4px 0 rgba(27,42,60,.15))}
+.pop-t{background:#fff;border-radius:999px;padding:4px 14px;font-weight:800;box-shadow:var(--shadow);white-space:nowrap}
+@keyframes rise{0%{opacity:0;transform:translateY(20px) scale(.6)}15%{opacity:1;transform:translateY(0) scale(1.05)}100%{opacity:0;transform:translateY(-420px) scale(1)}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none;opacity:0}}
+
+#toast{position:fixed;inset-inline:0;bottom:18px;display:grid;justify-content:center;pointer-events:none;z-index:70}
+#toastMsg{background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;max-width:90vw;margin:0;text-align:center}
+.copyright{text-align:center;font-size:.8125rem;color:var(--muted);padding:14px 12px 18px;margin:0}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="5" width="34" height="25" rx="5" fill="#2563d9"/><rect x="6" y="8" width="28" height="19" rx="3" fill="#fffdf7"/><path d="M10 21c4-7 7 6 11-1s6-5 8-9" fill="none" stroke="#2563d9" stroke-width="2.4" stroke-linecap="round"/><path d="M14 36h12" stroke="#2563d9" stroke-width="3" stroke-linecap="round"/><path d="M28 27l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z" fill="#f5a300"/></svg>
+      <span data-i18n="appName"></span>
+    </div>
+    <div class="top-end">
+      <button class="chip" id="roomChip" type="button" hidden><span data-i18n="roomLabel"></span> <b id="roomCode" dir="ltr"></b></button>
+      <span class="chip" id="countChip" hidden></span>
+      <button class="btn" id="newRoomBtn" type="button" hidden data-i18n="newRoom"></button>
+      <button class="btn ghost" id="langBtn" type="button"></button>
+      <button class="btn" id="logoutBtn" type="button" hidden data-i18n="logout"></button>
+    </div>
+  </div>
+</header>
+
+<!-- LOGIN -->
+<section id="sLogin">
+  <div class="hero">
+    <div class="hero-in">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="5" width="34" height="25" rx="5" fill="#fff"/><rect x="6" y="8" width="28" height="19" rx="3" fill="#2563d9" opacity=".12"/><path d="M10 21c4-7 7 6 11-1s6-5 8-9" fill="none" stroke="#2563d9" stroke-width="2.4" stroke-linecap="round"/><path d="M14 36h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M28 27l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z" fill="#f5a300"/></svg>
+      <h1 data-i18n="appName"></h1>
+      <p data-i18n="tagline"></p>
+    </div>
+  </div>
+  <div class="login-wrap">
+    <div class="card login-card">
+      <div class="seg" id="roleSeg" role="radiogroup" aria-label="role">
+        <button type="button" role="radio" aria-checked="true" data-role="teacher" data-i18n="roleTeacher"></button>
+        <button type="button" role="radio" aria-checked="false" data-role="student" data-i18n="roleStudent"></button>
+      </div>
+      <label class="field"><span data-i18n="name"></span><input class="input" id="inName" autocomplete="name" maxlength="40"></label>
+      <label class="field"><span data-i18n="email"></span><input class="input" id="inEmail" type="email" inputmode="email" autocomplete="email" dir="ltr" maxlength="80" data-i18n-ph="emailPh"></label>
+      <label class="field" id="codeWrap" hidden><span data-i18n="roomCode"></span><input class="input" id="inCode" dir="ltr" maxlength="6" autocapitalize="characters" autocomplete="off" data-i18n-ph="codePh"></label>
+      <p class="err" id="loginErr" role="alert"></p>
+      <button class="btn primary big block" id="loginBtn" type="button" data-i18n="enter"></button>
+      <p class="note" data-i18n="deviceNote"></p>
+    </div>
+    <details class="card howto">
+      <summary data-i18n="howTitle"></summary>
+      <ol>
+        <li data-i18n="howA"></li>
+        <li data-i18n="howB"></li>
+        <li data-i18n="howC"></li>
+        <li data-i18n="howD"></li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<!-- TEACHER -->
+<section id="sTeacher" class="app" hidden>
+  <div class="stage">
+    <div class="bar" role="toolbar" data-i18n-title="tools" aria-label="tools">
+      <button class="tool" type="button" data-tool="pen" data-i18n-title="pen"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
+      <button class="tool" type="button" data-tool="hl" data-i18n-title="hl"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 21h8"/></svg></button>
+      <button class="tool" type="button" data-tool="erase" data-i18n-title="erase"><svg viewBox="0 0 24 24"><path d="M3 17l9-9 7 7-5 5H7z"/><path d="M9 21h11"/></svg></button>
+      <button class="tool" type="button" data-tool="line" data-i18n-title="line"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg></button>
+      <button class="tool" type="button" data-tool="rect" data-i18n-title="rect"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg></button>
+      <button class="tool" type="button" data-tool="circle" data-i18n-title="circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
+      <button class="tool" type="button" data-tool="arrow" data-i18n-title="arrow"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button>
+      <button class="tool" type="button" data-tool="text" data-i18n-title="text"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
+      <span class="sep"></span>
+      <div class="bar" id="tColors"></div>
+      <span class="sep"></span>
+      <div class="bar">
+        <button class="sz" type="button" data-size="s" data-i18n-title="small"><i style="--d:6px"></i></button>
+        <button class="sz" type="button" data-size="m" data-i18n-title="medium"><i style="--d:12px"></i></button>
+        <button class="sz" type="button" data-size="l" data-i18n-title="large"><i style="--d:20px"></i></button>
+      </div>
+    </div>
+
+    <div class="board" id="tBoard">
+      <canvas class="cv-base"></canvas><canvas class="cv-live"></canvas>
+      <div class="dict" hidden data-dict><div class="dict-card"><p class="dict-p"></p><small class="dict-t"></small></div></div>
+      <input class="text-in" id="tText" type="text" hidden autocomplete="off" maxlength="120" data-i18n-ph="textHint">
+    </div>
+
+    <div class="bar">
+      <button class="btn" id="tUndo" type="button" data-i18n="undo"></button>
+      <button class="btn" id="tRedo" type="button" data-i18n="redo"></button>
+      <button class="btn" id="tClear" type="button" data-i18n="clear"></button>
+      <span class="sep"></span>
+      <button class="btn" id="tPrev" type="button" data-i18n="prev"></button>
+      <span class="pager-lbl" id="tPageLbl"></span>
+      <button class="btn" id="tNext" type="button" data-i18n="next"></button>
+      <button class="btn" id="tAddPage" type="button" data-i18n="addPage"></button>
+      <span class="sep"></span>
+      <button class="btn" id="tPng" type="button" data-i18n="pngBtn"></button>
+      <button class="btn" id="tPdf" type="button" data-i18n="pdfBtn"></button>
+      <label class="opt switch"><input type="checkbox" id="tAllow"><span data-i18n="allowDraw"></span></label>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-tab="dict" data-i18n="tabDict"></button>
+      <button type="button" role="tab" aria-selected="false" data-tab="q" data-i18n="tabQ"></button>
+      <button type="button" role="tab" aria-selected="false" data-tab="people" data-i18n="tabPeople"></button>
+    </div>
+
+    <section class="panel" id="pDict">
+      <label class="field"><span data-i18n="dictText"></span><input class="input" id="dText" maxlength="200" data-i18n-ph="dictPh"></label>
+      <div class="row" role="radiogroup">
+        <label class="opt"><input type="radio" name="dmode" value="fixed" checked><span data-i18n="dictFixed"></span></label>
+        <label class="opt"><input type="radio" name="dmode" value="timed"><span data-i18n="dictTimed"></span></label>
+      </div>
+      <div class="row">
+        <input class="input num" id="dSecs" type="number" min="3" max="120" value="10" aria-label="seconds">
+        <span class="label" data-i18n="seconds"></span>
+      </div>
+      <label class="opt"><input type="checkbox" id="dSpeak"><span data-i18n="dictSpeak"></span></label>
+      <div class="row">
+        <button class="btn primary" id="dShow" type="button" data-i18n="dictShow"></button>
+        <button class="btn" id="dHide" type="button" data-i18n="dictHide"></button>
+      </div>
+      <p class="label" id="dStatus"></p>
+    </section>
+
+    <section class="panel" id="pQ" hidden>
+      <label class="field"><span data-i18n="qText"></span><input class="input" id="qText" maxlength="200"></label>
+      <div class="row" role="radiogroup">
+        <label class="opt"><input type="radio" name="qkind" value="mc" checked><span data-i18n="qKindMc"></span></label>
+        <label class="opt"><input type="radio" name="qkind" value="short"><span data-i18n="qKindShort"></span></label>
+      </div>
+      <div class="qedit" id="qOpts">
+        <p class="label" data-i18n="qCorrectHint"></p>
+        <div class="qrow"><input type="radio" name="qcorrect" value="0" checked aria-label="correct 1"><input class="input qin" maxlength="80" value="5" aria-label="option A"></div>
+        <div class="qrow"><input type="radio" name="qcorrect" value="1" aria-label="correct 2"><input class="input qin" maxlength="80" value="6" aria-label="option B"></div>
+        <div class="qrow"><input type="radio" name="qcorrect" value="2" aria-label="correct 3"><input class="input qin" maxlength="80" value="7" aria-label="option C"></div>
+        <div class="qrow"><input type="radio" name="qcorrect" value="3" aria-label="correct 4"><input class="input qin" maxlength="80" value="8" aria-label="option D"></div>
+      </div>
+      <p class="err" id="qErr" role="alert"></p>
+      <div class="row">
+        <button class="btn primary" id="qPost" type="button" data-i18n="qPost"></button>
+        <button class="btn" id="qClose" type="button" data-i18n="qClose"></button>
+        <button class="btn" id="qReveal" type="button" data-i18n="qReveal"></button>
+        <button class="btn ghost" id="qNew" type="button" data-i18n="qNew"></button>
+      </div>
+      <p class="status" id="qState"></p>
+      <h3 data-i18n="qAnswers"></h3>
+      <div id="qResults" style="display:grid;gap:10px"></div>
+    </section>
+
+    <section class="panel" id="pPeople" hidden>
+      <h3 data-i18n="stickersTitle"></h3>
+      <label class="field"><span data-i18n="sendTo"></span><select class="input" id="pTarget"></select></label>
+      <div class="stickers" id="pStickers"></div>
+      <h3 data-i18n="peopleTitle"></h3>
+      <ul class="plist" id="pList"></ul>
+      <p class="note" id="pEmpty" data-i18n="noStudents"></p>
+    </section>
+
+    <details class="card howto">
+      <summary data-i18n="howTitle"></summary>
+      <div class="howto-body"><ol>
+        <li data-i18n="howA"></li>
+        <li data-i18n="howB"></li>
+        <li data-i18n="howC"></li>
+        <li data-i18n="howD"></li>
+      </ol></div>
+    </details>
+  </aside>
+</section>
+
+<!-- STUDENT -->
+<section id="sStudent" class="app" hidden>
+  <div class="stage">
+    <div class="bar" id="sTools">
+      <button class="tool" type="button" data-tool="pen" data-i18n-title="pen"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
+      <button class="tool" type="button" data-tool="hl" data-i18n-title="hl"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 21h8"/></svg></button>
+      <button class="tool" type="button" data-tool="erase" data-i18n-title="erase"><svg viewBox="0 0 24 24"><path d="M3 17l9-9 7 7-5 5H7z"/><path d="M9 21h11"/></svg></button>
+      <span class="sep"></span>
+      <div class="bar" id="sColors"></div>
+      <span class="sep"></span>
+      <div class="bar">
+        <button class="sz" type="button" data-size="s" data-i18n-title="small"><i style="--d:6px"></i></button>
+        <button class="sz" type="button" data-size="m" data-i18n-title="medium"><i style="--d:12px"></i></button>
+        <button class="sz" type="button" data-size="l" data-i18n-title="large"><i style="--d:20px"></i></button>
+      </div>
+      <span class="sep"></span>
+      <button class="btn" id="sUndo" type="button" data-i18n="undo"></button>
+      <button class="btn" id="sRedo" type="button" data-i18n="redo"></button>
+    </div>
+    <p class="lock" id="sLock" hidden></p>
+    <div class="board" id="sBoard">
+      <canvas class="cv-base"></canvas><canvas class="cv-live"></canvas>
+      <div class="dict" hidden data-dict><div class="dict-card"><p class="dict-p"></p><small class="dict-t"></small></div></div>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="stars-badge">
+      <div class="star-big" aria-hidden="true">⭐</div>
+      <div><div class="star-n" id="sStarN">0</div><div class="label" data-i18n="starsLabel"></div></div>
+    </div>
+    <section class="panel">
+      <h3 data-i18n="qTitle"></h3>
+      <p class="qtext" id="sQText"></p>
+      <div class="qopts" id="sQOpts"></div>
+      <div class="row" id="sQShort" hidden>
+        <input class="input" id="sQInput" maxlength="200" data-i18n-ph="typeAnswer" style="flex:1;min-width:0">
+        <button class="btn primary" id="sQSend" type="button" data-i18n="send"></button>
+      </div>
+      <p class="status" id="sQStatus"></p>
+    </section>
+    <section class="panel">
+      <p class="label" id="sConn"></p>
+    </section>
+  </aside>
+</section>
+
+<div class="fx" id="fx" aria-hidden="true"></div>
+<div id="toast" hidden><p id="toastMsg" role="status" aria-live="polite"></p></div>
+
+<footer><p class="copyright" data-i18n="copyright"></p></footer>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- constants ---------- */
+const VW = 1000, VH = 750;                       // board units (4:3); strokes are stored in these units
+const PAL = ['#1b2a3c', '#2563d9', '#e5484d', '#14996a', '#f5a300', '#8e44ad'];
+const COLOR_NAMES = { ar: ['أسود','أزرق','أحمر','أخضر','أصفر','بنفسجي'], en: ['Ink','Blue','Red','Green','Yellow','Purple'] };
+const SIZES = { s: 4, m: 9, l: 18 }, HLW = { s: 16, m: 30, l: 48 }, TEXT_PX = { s: 30, m: 46, l: 72 };
+const ERASE_R = 14;
+const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const LET = ['A', 'B', 'C', 'D', 'E'];
+const STICKERS = [
+  { e: '⭐', ar: 'برافو', en: 'Bravo' },
+  { e: '💯', ar: 'ممتاز', en: 'Excellent' },
+  { e: '👏', ar: 'أحسنت', en: 'Well done' },
+  { e: '🏆', ar: 'بطل', en: 'Champion' },
+  { e: '🌟', ar: 'نجمة', en: 'Star' }
+];
+
+/* ---------- i18n ---------- */
+const DICT = {
+  ar: {
+    appName: 'السبورة الذكية', tagline: 'سبورة تفاعلية للمعلم والطلاب، في الفصل أو من البيت',
+    roleTeacher: 'معلم', roleStudent: 'طالب', name: 'الاسم', email: 'البريد الإلكتروني', emailPh: 'name@example.com',
+    roomCode: 'كود الغرفة', codePh: 'مثال: K7PX3Q', enter: 'دخول',
+    copyright: 'جميع حقوق الملكية محفوظة للمهندس طه صديق',
+    deviceNote: 'الدخول على هذا الجهاز فقط في النسخة التجريبية. لا يوجد تحقق من البريد ولا حسابات حقيقية بعد.',
+    howTitle: 'كيف تجرب الآن في تبويبين؟',
+    howA: 'افتح هذه الصفحة في تبويب، وسجّل دخولك كمعلم. ستظهر لك كود الغرفة فوق اللوح.',
+    howB: 'افتح تبويبًا ثانيًا في نفس المتصفح، وسجّل كطالب واكتب الكود.',
+    howC: 'من تبويب المعلم اكتب في الإملاء أو انشر سؤالًا، وشوف الطالب يستلمه فورًا.',
+    howD: 'المزامنة هنا تعمل بين التبويبات على نفس الجهاز فقط. بين أجهزة مختلفة تحتاج حساب Firebase أو Supabase.',
+    logout: 'خروج', lang: 'English', roomLabel: 'الغرفة', newRoom: 'كود جديد',
+    studentsCount: 'طلاب: {n}', waitingTeacher: 'في انتظار المعلم…', connected: 'متصل بالمعلم',
+    teacherLeft: 'المعلم خرج من الغرفة.', noSync: 'المزامنة غير مدعومة في هذا المتصفح. لن يرى الطلاب اللوح.',
+    errName: 'اكتب اسمك (حرفين على الأقل)', errEmail: 'اكتب بريدًا إلكترونيًا صحيحًا',
+    errCode: 'اكتب كود الغرفة', errRoom: 'لم أجد هذه الغرفة على هذا الجهاز. اطلب الكود من المعلم، وتأكد أنه فتح الصفحة على نفس الجهاز.',
+    copied: 'تم نسخ الكود', copyFail: 'انسخ الكود يدويًا',
+    tools: 'أدوات الرسم', pen: 'قلم', hl: 'تمييز', erase: 'ممحاة', line: 'مسطرة', rect: 'مستطيل', circle: 'دائرة', arrow: 'سهم', text: 'نص',
+    small: 'رفيع', medium: 'متوسط', large: 'عريض',
+    undo: 'تراجع', redo: 'إعادة', clear: 'مسح الصفحة', prev: 'السابقة', next: 'التالية', addPage: 'صفحة جديدة',
+    pageOf: 'صفحة {n} من {m}', pngBtn: 'حفظ PNG', pdfBtn: 'حفظ PDF', preparing: 'جاري التحضير…',
+    allowDraw: 'السماح للطلاب بالرسم', lockedDraw: 'المعلم لم يسمح بالرسم الآن', textHint: 'اكتب ثم اضغط Enter',
+    tabDict: 'الإملاء', tabQ: 'الأسئلة', tabPeople: 'الطلاب والملصقات',
+    dictText: 'الكلمة أو الجملة', dictPh: 'مثال: الشمس تشرق من الشرق', dictFixed: 'تبقى على اللوح',
+    dictTimed: 'تختفي بعد', seconds: 'ثانية', dictSpeak: 'اقرأها بصوت عالٍ', dictShow: 'اعرض على اللوح',
+    dictHide: 'إخفاء', dictLeft: 'تختفي بعد {s} ث', dictNeed: 'اكتب الكلمة أو الجملة أولًا',
+    dictShowing: 'معروض الآن على اللوح عند الطلاب', dictNone: 'لا يوجد إملاء معروض', noArVoice: 'لم أجد صوتًا عربيًا على هذا الجهاز',
+    qText: 'نص السؤال', qKindMc: 'اختيار من متعدد', qKindShort: 'إجابة قصيرة', qCorrectHint: 'اختر الدائرة بجانب الإجابة الصحيحة (القيم الحالية مثال)',
+    qPost: 'نشر السؤال', qClose: 'إغلاق الإجابات', qReveal: 'إظهار النتائج', qNew: 'سؤال جديد',
+    qNone: 'لم تنشر سؤالًا بعد', qAnswers: 'الإجابات', qNoAnswers: 'لا توجد إجابات بعد',
+    qOpen: 'الإجابات مفتوحة', qClosed: 'الإجابات مغلقة', qRevealed: 'النتائج ظاهرة',
+    qCount: '{n} إجابة', qErrText: 'اكتب نص السؤال', qErrOpts: 'اكتب خيارين على الأقل',
+    qErrCorrect: 'اختر الإجابة الصحيحة', qDefault: 'كم يساوي 3 + 4؟', correctTag: 'الصحيح',
+    peopleTitle: 'الطلاب في الغرفة', noStudents: 'لم يدخل أحد بعد. شارك الكود معهم.',
+    stickersTitle: 'ملصقات التشجيع', sendTo: 'أرسل إلى', allClass: 'الفصل كله', starsGot: 'وصلتك نجمة!',
+    starsLabel: 'نجومي', qTitle: 'السؤال', typeAnswer: 'اكتب إجابتك', send: 'إرسال',
+    sAnsSent: 'تم إرسال إجابتك', sWait: 'ستظهر النتيجة عند المعلم', sRight: 'إجابتك صحيحة ✅', sWrong: 'إجابتك غلط ❌',
+    sClosedNo: 'أُغلقت الإجابات', sNoQ: 'لم ينشر المعلم سؤالًا بعد', sOpen: 'اختر الإجابة الآن',
+    sCorrectWas: 'الصحيحة: {a}', lockWaiting: 'في انتظار المعلم…', lockOff: 'المعلم لم يسمح بالرسم الآن',
+    lockOn: 'الرسم مسموح لك الآن', connTxt: 'الحالة', stickerSent: 'أُرسل الملصق', noSticker: 'لا يوجد طلاب بعد'
+  },
+  en: {
+    appName: 'Smart Board', tagline: 'An interactive board for teachers and students, in class or at home',
+    roleTeacher: 'Teacher', roleStudent: 'Student', name: 'Name', email: 'Email', emailPh: 'name@example.com',
+    roomCode: 'Room code', codePh: 'e.g. K7PX3Q', enter: 'Enter',
+    copyright: 'All rights reserved © Eng. Taha Sedeek',
+    deviceNote: 'Sign-in is on this device only in this trial version. There is no email check and no real accounts yet.',
+    howTitle: 'How to try it in two tabs',
+    howA: 'Open this page in one tab and sign in as a teacher. The room code appears above the board.',
+    howB: 'Open a second tab in the same browser, sign in as a student, and type the code.',
+    howC: 'From the teacher tab, type a dictation or post a question, and watch the student tab update at once.',
+    howD: 'Live sync works between tabs of this one browser only. Between different devices you need a free Firebase or Supabase account.',
+    logout: 'Sign out', lang: 'العربية', roomLabel: 'Room', newRoom: 'New code',
+    studentsCount: 'Students: {n}', waitingTeacher: 'Waiting for the teacher…', connected: 'Connected to the teacher',
+    teacherLeft: 'The teacher has left the room.', noSync: 'Live sync is not supported in this browser. Students will not see the board.',
+    errName: 'Type your name (at least 2 letters)', errEmail: 'Type a valid email address',
+    errCode: 'Type the room code', errRoom: 'I cannot find this room on this device. Ask the teacher for the code, and make sure they opened the page on this device.',
+    copied: 'Code copied', copyFail: 'Copy the code by hand',
+    tools: 'Drawing tools', pen: 'Pen', hl: 'Highlighter', erase: 'Eraser', line: 'Ruler line', rect: 'Rectangle', circle: 'Circle', arrow: 'Arrow', text: 'Text',
+    small: 'Thin', medium: 'Medium', large: 'Thick',
+    undo: 'Undo', redo: 'Redo', clear: 'Clear page', prev: 'Previous', next: 'Next', addPage: 'New page',
+    pageOf: 'Page {n} of {m}', pngBtn: 'Save PNG', pdfBtn: 'Save PDF', preparing: 'Preparing…',
+    allowDraw: 'Let students draw', lockedDraw: 'The teacher has not allowed drawing yet', textHint: 'Type, then press Enter',
+    tabDict: 'Dictation', tabQ: 'Questions', tabPeople: 'Students & stickers',
+    dictText: 'Word or sentence', dictPh: 'e.g. The sun rises in the east', dictFixed: 'Stay on the board',
+    dictTimed: 'Hide after', seconds: 'seconds', dictSpeak: 'Read it aloud', dictShow: 'Show on board',
+    dictHide: 'Hide', dictLeft: 'Hides in {s} s', dictNeed: 'Type a word or sentence first',
+    dictShowing: 'Showing on the students’ boards now', dictNone: 'Nothing showing', noArVoice: 'No Arabic voice was found on this device',
+    qText: 'Question', qKindMc: 'Multiple choice', qKindShort: 'Short answer', qCorrectHint: 'Pick the circle next to the correct answer (current values are an example)',
+    qPost: 'Post question', qClose: 'Close answers', qReveal: 'Show results', qNew: 'New question',
+    qNone: 'No question posted yet', qAnswers: 'Answers', qNoAnswers: 'No answers yet',
+    qOpen: 'Answers open', qClosed: 'Answers closed', qRevealed: 'Results shown',
+    qCount: '{n} answers', qErrText: 'Type the question', qErrOpts: 'Type at least two options',
+    qErrCorrect: 'Pick the correct answer', qDefault: 'What is 3 + 4?', correctTag: 'correct',
+    peopleTitle: 'Students in the room', noStudents: 'Nobody has joined yet. Share the code with them.',
+    stickersTitle: 'Encouragement stickers', sendTo: 'Send to', allClass: 'Whole class', starsGot: 'You got a star!',
+    starsLabel: 'My stars', qTitle: 'Question', typeAnswer: 'Type your answer', send: 'Send',
+    sAnsSent: 'Your answer was sent', sWait: 'The teacher will check it', sRight: 'Correct ✅', sWrong: 'Not quite ❌',
+    sClosedNo: 'Answers are closed', sNoQ: 'The teacher has not posted a question yet', sOpen: 'Choose your answer now',
+    sCorrectWas: 'Correct: {a}', lockWaiting: 'Waiting for the teacher…', lockOff: 'The teacher has not allowed drawing yet',
+    lockOn: 'You can draw now', connTxt: 'Status', stickerSent: 'Sticker sent', noSticker: 'No students yet'
+  }
+};
+let lang = 'ar';
+const t = (k, v) => {
+  let s = (DICT[lang] && DICT[lang][k]) ?? DICT.ar[k] ?? k;
+  if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]);
+  return s;
+};
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+/* ---------- Backend adapter ----------
+   Everything that stores data, signs people in or syncs live goes through this one object.
+   Today it is this device only: localStorage (with a memory fallback if storage is blocked)
+   and a BroadcastChannel, which connects tabs of the same browser.
+   To move to a real service later, keep the same method names and swap the bodies:
+     kv, auth, rooms   -> Firebase Auth + Firestore, or Supabase Auth + tables
+     live.connect()    -> the REALTIME STUB below (Firestore onSnapshot, or Supabase channel broadcast)
+*/
+const Backend = (() => {
+  const local = (() => { try { const k = '__sb_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
+  const tabStore = (() => { try { const k = '__sb_probe'; sessionStorage.setItem(k, '1'); sessionStorage.removeItem(k); return sessionStorage; } catch (e) { return null; } })();
+  const memory = new Map();
+  const kv = {
+    get(k) { try { if (local) { const v = local.getItem('sb:' + k); return v == null ? null : JSON.parse(v); } } catch (e) {} return memory.has(k) ? memory.get(k) : null; },
+    set(k, v) { memory.set(k, v); try { if (local) local.setItem('sb:' + k, JSON.stringify(v)); } catch (e) {} },
+    del(k) { memory.delete(k); try { if (local) local.removeItem('sb:' + k); } catch (e) {} }
+  };
+  // auth: "signed in" is only a name and email kept on this device. No password, no verification.
+  const auth = {
+    current() { try { const v = tabStore && tabStore.getItem('sb:tab'); if (v) return JSON.parse(v); } catch (e) {} return kv.get('session'); },
+    signIn(u) { kv.set('session', u); try { tabStore && tabStore.setItem('sb:tab', JSON.stringify(u)); } catch (e) {} },
+    signOut() { kv.del('session'); try { tabStore && tabStore.removeItem('sb:tab'); } catch (e) {} }
+  };
+  const genCode = () => { let s = ''; for (let i = 0; i < 6; i++) s += ALPH[Math.floor(Math.random() * ALPH.length)]; return s; };
+  const rooms = {
+    all() { return kv.get('rooms') || {}; },
+    find(code) { return code ? (this.all()[code] || null) : null; },
+    create(teacher) {
+      const all = this.all(); let code;
+      do { code = genCode(); } while (all[code]);
+      all[code] = { code, teacher: { email: teacher.email, name: teacher.name }, at: Date.now() };
+      kv.set('rooms', all); kv.set('room:' + teacher.email, code);
+      return code;
+    },
+    forTeacher(email) { const c = kv.get('room:' + email); return c && this.find(c) ? c : null; }
+  };
+  const bc = (() => { try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('smartboard-demo-v1') : null; } catch (e) { return null; } })();
+  const subs = new Set();
+  if (bc) bc.onmessage = (e) => subs.forEach((fn) => fn(e.data));
+  const live = {
+    supported: !!bc,
+    /* REALTIME STUB (cross-device sync goes here).
+       Today: BroadcastChannel, so only tabs of this same browser hear each other.
+       Firebase: write each message to rooms/{code}/events and listen with onSnapshot.
+       Supabase: supabase.channel('room-' + code).on('broadcast', { event: 'msg' }, handler) and .send({ type: 'broadcast', event: 'msg', payload }).
+       Keep the message shape: every message is { t, from, r, ... }. */
+    connect(code, onMsg) {
+      const h = (m) => { if (m && m.r === code) onMsg(m); };
+      subs.add(h);
+      return {
+        send(msg) { if (bc) bc.postMessage({ ...msg, r: code }); },
+        close() { subs.delete(h); }
+      };
+    }
+  };
+  return { kv, auth, rooms, live };
+})();
+
+/* ---------- DOM helper ---------- */
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props) {
+    const v = props[k];
+    if (v === null || v === false || v === undefined) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else e.setAttribute(k, String(v));
+  }
+  for (const c of kids) { if (c == null) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- drawing model ----------
+   A stroke: { id, by, tool, c (colour), w (width or font size), pts:[[x,y],...], t (text) }
+   Pages are arrays of strokes. Every client redraws from this list, so undo and sync stay simple. */
+function paintStroke(ctx, st) {
+  const p = st.pts;
+  ctx.save();
+  ctx.strokeStyle = st.c; ctx.fillStyle = st.c; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.lineWidth = st.w;
+  if (st.tool === 'hl') { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'multiply'; ctx.lineCap = 'butt'; }
+  if (st.tool === 'pen' || st.tool === 'hl') {
+    if (p.length === 1) { ctx.beginPath(); ctx.arc(p[0][0], p[0][1], st.w / 2, 0, Math.PI * 2); ctx.fill(); }
+    else {
+      ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]);
+      for (let i = 1; i < p.length - 1; i++) {
+        const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
+        ctx.quadraticCurveTo(p[i][0], p[i][1], mx, my);
+      }
+      const L = p[p.length - 1]; ctx.lineTo(L[0], L[1]); ctx.stroke();
+    }
+  } else if (st.tool === 'text') {
+    ctx.globalAlpha = 1; ctx.font = `700 ${st.w}px "Cairo", system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.textAlign = 'start';
+    ctx.fillText(st.t, p[0][0], p[0][1]);
+  } else {
+    const a = p[0], b = p[1] || p[0];
+    ctx.beginPath();
+    if (st.tool === 'line') { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+    else if (st.tool === 'rect') { ctx.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); }
+    else if (st.tool === 'circle') { ctx.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.max(Math.abs(b[0] - a[0]) / 2, 0.1), Math.max(Math.abs(b[1] - a[1]) / 2, 0.1), 0, 0, Math.PI * 2); }
+    else if (st.tool === 'arrow') {
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), hl = Math.max(16, st.w * 3.2);
+      ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - hl * Math.cos(ang - 0.45), b[1] - hl * Math.sin(ang - 0.45));
+      ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - hl * Math.cos(ang + 0.45), b[1] - hl * Math.sin(ang + 0.45));
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+  t = clamp(t, 0, 1);
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+function hitStroke(st, ax, ay, bx, by, R) {
+  const p = st.pts;
+  if (st.tool === 'pen' || st.tool === 'hl') {
+    const rr = R + st.w / 2;
+    for (const q of p) if (segDist(q[0], q[1], ax, ay, bx, by) <= rr) return true;
+    return false;
+  }
+  let x0, y0, x1, y1;
+  if (st.tool === 'text') { x0 = p[0][0]; y0 = p[0][1]; x1 = x0 + st.t.length * st.w * 0.6; y1 = y0 + st.w * 1.25; }
+  else { x0 = Math.min(p[0][0], p[1][0]); x1 = Math.max(p[0][0], p[1][0]); y0 = Math.min(p[0][1], p[1][1]); y1 = Math.max(p[0][1], p[1][1]); }
+  const m = R + (st.w || 0) / 2;
+  const inside = (x, y) => x >= x0 - m && x <= x1 + m && y >= y0 - m && y <= y1 + m;
+  if (inside(ax, ay) || inside(bx, by)) return true;
+  for (let i = 1; i < 4; i++) { const k = i / 4; if (inside(ax + (bx - ax) * k, ay + (by - ay) * k)) return true; }
+  return false;
+}
+
+class Board {
+  constructor(wrap, opts) {
+    this.wrap = wrap; this.opts = opts;
+    this.base = wrap.querySelector('.cv-base'); this.live = wrap.querySelector('.cv-live');
+    this.bx = this.base.getContext('2d'); this.lx = this.live.getContext('2d');
+    this.pages = [[]]; this.p = 0;
+    this.style = { tool: 'pen', color: PAL[0], size: 'm' };
+    this.hist = []; this.redoS = []; this.cur = null; this.pid = null;
+    this.dpr = 1; this.s = 1; this.textEl = opts.textEl || null; this.textAt = null;
+    this.live.addEventListener('pointerdown', (e) => this.down(e));
+    this.live.addEventListener('pointermove', (e) => this.move(e));
+    this.live.addEventListener('pointerup', (e) => this.up(e));
+    this.live.addEventListener('pointercancel', (e) => this.up(e));
+    this.live.addEventListener('pointerleave', () => { if (!this.cur) this.clearLive(); });
+    if (this.textEl) {
+      this.textEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this.commitText(); }
+        else if (e.key === 'Escape') { this.textAt = null; this.textEl.hidden = true; }
+      });
+      this.textEl.addEventListener('blur', () => { if (this.textAt) this.commitText(); });
+    }
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(wrap);
+    this.resize();
+  }
+  ensure(i) { while (this.pages.length <= i) this.pages.push([]); return this.pages[i]; }
+  get strokes() { return this.ensure(this.p); }
+  resize() {
+    const w = this.wrap.clientWidth, hgt = this.wrap.clientHeight;
+    if (!w || !hgt) return;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 3);
+    for (const c of [this.base, this.live]) { c.width = Math.round(w * this.dpr); c.height = Math.round(hgt * this.dpr); }
+    this.s = w / VW;
+    for (const c of [this.bx, this.lx]) c.setTransform(this.dpr * this.s, 0, 0, this.dpr * this.s, 0, 0);
+    this.redraw();
+  }
+  redraw() {
+    this.bx.save(); this.bx.setTransform(1, 0, 0, 1, 0, 0); this.bx.clearRect(0, 0, this.base.width, this.base.height); this.bx.restore();
+    for (const st of this.pages[this.p] || []) paintStroke(this.bx, st);
+  }
+  clearLive() { this.lx.save(); this.lx.setTransform(1, 0, 0, 1, 0, 0); this.lx.clearRect(0, 0, this.live.width, this.live.height); this.lx.restore(); }
+  drawLive() { this.clearLive(); if (this.cur && this.cur.st) paintStroke(this.lx, this.cur.st); }
+  cursorAt(x, y) {
+    this.clearLive(); this.lx.save(); this.lx.setTransform(this.dpr * this.s, 0, 0, this.dpr * this.s, 0, 0);
+    this.lx.strokeStyle = '#1b2a3c'; this.lx.lineWidth = 2; this.lx.beginPath(); this.lx.arc(x, y, ERASE_R, 0, Math.PI * 2); this.lx.stroke(); this.lx.restore();
+  }
+  pt(e) { const r = this.live.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH]; }
+  down(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!this.opts.canDraw()) return;
+    if (this.base.width !== Math.round(this.wrap.clientWidth * Math.min(window.devicePixelRatio || 1, 3))) this.resize();
+    const [x, y] = this.pt(e); const tool = this.style.tool;
+    if (tool === 'text') { this.openText(x, y); return; }
+    this.live.setPointerCapture(e.pointerId); this.pid = e.pointerId;
+    if (tool === 'erase') { this.cur = { erase: true, last: [x, y], removed: [] }; this.eraseSeg(x, y, x, y); this.cursorAt(x, y); return; }
+    const shape = !(tool === 'pen' || tool === 'hl');
+    const st = { id: uid(), by: this.opts.owner(), tool, c: this.style.color, w: tool === 'hl' ? HLW[this.style.size] : SIZES[this.style.size], pts: shape ? [[x, y], [x, y]] : [[x, y]] };
+    this.cur = { st, shape };
+    this.drawLive();
+  }
+  move(e) {
+    const [x, y] = this.pt(e);
+    if (!this.cur) { if (this.style.tool === 'erase' && e.pointerType === 'mouse' && this.opts.canDraw()) this.cursorAt(x, y); return; }
+    if (e.pointerId !== this.pid) return;
+    const list = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+    const c = this.cur;
+    if (c.erase) {
+      for (const ev of list) { const [px, py] = this.pt(ev); this.eraseSeg(c.last[0], c.last[1], px, py); c.last = [px, py]; }
+      this.cursorAt(x, y); return;
+    }
+    if (c.shape) c.st.pts[1] = [x, y];
+    else {
+      for (const ev of list) {
+        const [px, py] = this.pt(ev); const L = c.st.pts[c.st.pts.length - 1];
+        if (Math.hypot(px - L[0], py - L[1]) > 0.6) c.st.pts.push([Math.round(px * 10) / 10, Math.round(py * 10) / 10]);
+      }
+    }
+    this.drawLive();
+  }
+  up(e) {
+    if (!this.cur || e.pointerId !== this.pid) return;
+    const c = this.cur; this.cur = null; this.pid = null;
+    try { this.live.releasePointerCapture(e.pointerId); } catch (_) {}
+    this.clearLive();
+    if (c.erase) {
+      if (c.removed.length) {
+        this.hist.push({ k: 'rm', p: this.p, s: c.removed }); this.redoS = [];
+        this.emit({ t: 'erase', p: this.p, ids: c.removed.map((s) => s.id) });
+        this.changed();
+      }
+      return;
+    }
+    const st = c.st;
+    if (c.shape) { const [a, b] = st.pts; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 3) return; }
+    this.commit({ k: 'add', p: this.p, s: st });
+  }
+  eraseSeg(ax, ay, bx, by) {
+    const list = this.strokes; let hit = false;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const st = list[i];
+      if (this.opts.ownOnly && st.by !== this.opts.owner()) continue;
+      if (hitStroke(st, ax, ay, bx, by, ERASE_R)) { list.splice(i, 1); this.cur.removed.push(st); hit = true; }
+    }
+    if (hit) this.redraw();
+  }
+  openText(x, y) {
+    const el = this.textEl; if (!el) return;
+    this.textAt = [x, y]; el.hidden = false; el.value = '';
+    el.style.left = (x / VW * 100) + '%'; el.style.top = (y / VH * 100) + '%';
+    el.style.fontSize = (TEXT_PX[this.style.size] * this.s) + 'px'; el.style.color = this.style.color;
+    setTimeout(() => el.focus(), 0);
+  }
+  commitText() {
+    const el = this.textEl, v = el.value.trim(), at = this.textAt;
+    this.textAt = null; el.hidden = true;
+    if (!v || !at) return;
+    this.commit({ k: 'add', p: this.p, s: { id: uid(), by: this.opts.owner(), tool: 'text', c: this.style.color, w: TEXT_PX[this.style.size], t: v.slice(0, 120), pts: [at] } });
+  }
+  apply(op, forward) {
+    const list = Array.isArray(op.s) ? op.s : [op.s];
+    const addMode = op.k === 'add' ? forward : !forward;
+    if (addMode) {
+      const pg = this.ensure(op.p);
+      for (const s of list) { if (!pg.some((x) => x.id === s.id)) pg.push(s); this.emit({ t: 'stroke', p: op.p, s }); }
+    } else {
+      const ids = list.map((s) => s.id);
+      this.pages[op.p] = (this.pages[op.p] || []).filter((s) => !ids.includes(s.id));
+      this.emit({ t: 'erase', p: op.p, ids });
+    }
+    this.redraw();
+  }
+  commit(op) { this.apply(op, true); this.hist.push(op); if (this.hist.length > 200) this.hist.shift(); this.redoS = []; this.changed(); }
+  undo() { const op = this.hist.pop(); if (!op) return; this.apply(op, false); this.redoS.push(op); this.changed(); }
+  redo() { const op = this.redoS.pop(); if (!op) return; this.apply(op, true); this.hist.push(op); this.changed(); }
+  clearPage() { const list = this.pages[this.p] || []; if (!list.length) return; this.commit({ k: 'rm', p: this.p, s: list.slice() }); }
+  emit(m) { if (this.opts.onEmit) this.opts.onEmit(m); }
+  changed() { if (this.opts.onChange) this.opts.onChange(this); }
+  setPages(pages, p) { this.pages = pages && pages.length ? pages : [[]]; this.p = clamp(p || 0, 0, this.pages.length - 1); this.hist = []; this.redoS = []; this.cur = null; this.clearLive(); this.redraw(); this.changed(); }
+  setPage(i) { this.ensure(i); this.p = i; this.cur = null; this.clearLive(); this.redraw(); this.changed(); }
+  remoteStroke(p, s) { const pg = this.ensure(p); if (pg.some((x) => x.id === s.id)) return false; pg.push(s); if (p === this.p) this.redraw(); this.changed(); return true; }
+  remoteErase(p, ids) { this.pages[p] = (this.pages[p] || []).filter((s) => !ids.includes(s.id)); if (p === this.p) this.redraw(); this.changed(); }
+  removeOwned(p, ids, owner) {
+    const list = this.pages[p] || [];
+    const gone = list.filter((s) => ids.includes(s.id) && s.by === owner);
+    if (!gone.length) return [];
+    const goneIds = gone.map((s) => s.id);
+    this.pages[p] = list.filter((s) => !goneIds.includes(s.id));
+    if (p === this.p) this.redraw();
+    this.changed();
+    return goneIds;
+  }
+}
+
+/* ---------- state ---------- */
+let screen = 'login';
+let ME = null, roomCode = null, conn = null, LOGIN_ROLE = 'teacher';
+let TB = null, SB = null;                       // teacher board, student board
+const T = { allow: false, dict: null, q: null, closed: false, reveal: false, resp: new Map(), roster: new Map() };
+const S = { connected: false, allow: false, q: null, qClosed: false, qReveal: false, myAns: null, mark: null, stars: 0, helloTimer: null };
+let dictTO = null, dictIV = null, toastTO = null;
+
+const activeBoard = () => screen === 'teacher' ? TB : (screen === 'student' ? SB : null);
+const studentColor = (email) => { let n = 0; for (const ch of email) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return PAL[1 + (n % (PAL.length - 1))]; };
+const sLabel = (sd) => lang === 'ar' ? sd.ar : sd.en;
+
+function send(m) { if (conn) conn.send({ from: ME ? ME.email : '', ...m }); }
+
+/* ---------- small UI helpers ---------- */
+function toast(msg) {
+  $('#toastMsg').textContent = msg; $('#toast').hidden = false;
+  clearTimeout(toastTO); toastTO = setTimeout(() => { $('#toast').hidden = true; }, 2600);
+}
+function speak(text) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const ar = /[؀-ۿ]/.test(text);
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = ar ? 'ar-EG' : 'en-US'; u.rate = 0.85;
+    const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(ar ? 'ar' : 'en'));
+    if (v) u.voice = v;
+    else if (ar) toast(t('noArVoice'));
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+let actx = null;
+function chime() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const now = actx.currentTime;
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + i * 0.12);
+      g.gain.exponentialRampToValueAtTime(0.2, now + i * 0.12 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 0.4);
+      o.connect(g).connect(actx.destination); o.start(now + i * 0.12); o.stop(now + i * 0.12 + 0.45);
+    });
+  } catch (e) {}
+}
+function popSticker(emoji, text) {
+  const el = h('div', { class: 'pop', style: 'left:' + (10 + Math.random() * 80) + '%' },
+    h('span', { class: 'pop-e', text: emoji }), h('span', { class: 'pop-t', text }));
+  $('#fx').append(el);
+  setTimeout(() => el.remove(), 2600);
+}
+function showDict(d) {
+  clearTimeout(dictTO); clearInterval(dictIV); dictTO = dictIV = null;
+  const on = !!(d && d.on && d.text);
+  $$('[data-dict]').forEach((el) => { el.hidden = !on; });
+  if (!on) { $$('.dict-t').forEach((el) => { el.textContent = ''; }); return; }
+  $$('.dict-p').forEach((el) => { el.textContent = d.text; });
+  const end = d.sec > 0 ? Date.now() + d.sec * 1000 : 0;
+  const tick = () => { const left = Math.ceil((end - Date.now()) / 1000); $$('.dict-t').forEach((el) => { el.textContent = left > 0 ? t('dictLeft', { s: left }) : ''; }); };
+  if (end) { tick(); dictIV = setInterval(tick, 250); dictTO = setTimeout(() => showDict({ on: false }), d.sec * 1000); }
+  else $$('.dict-t').forEach((el) => { el.textContent = ''; });
+  if (d.speak) speak(d.text);
+}
+
+/* ---------- screens ---------- */
+function showScreen(name) {
+  screen = name;
+  $('#sLogin').hidden = name !== 'login';
+  $('#sTeacher').hidden = name !== 'teacher';
+  $('#sStudent').hidden = name !== 'student';
+  renderRoom(); syncTools(); syncButtons();
+  requestAnimationFrame(() => { if (TB) TB.resize(); if (SB) SB.resize(); });
+  window.scrollTo(0, 0);
+}
+function renderRoom() {
+  $('#roomCode').textContent = roomCode || '';
+  $('#roomChip').hidden = !roomCode || screen === 'login';
+  $('#countChip').hidden = screen !== 'teacher';
+  $('#newRoomBtn').hidden = screen !== 'teacher';
+  $('#logoutBtn').hidden = !ME;
+  $('#langBtn').textContent = t('lang');
+}
+function renderStars() { $('#sStarN').textContent = String(S.stars); }
+function renderConn() {
+  const el = $('#sConn');
+  el.textContent = S.connected ? t('connected') : t('waitingTeacher');
+  el.className = S.connected ? 'label ok-dot' : 'label pulse';
+  const lock = $('#sLock');
+  lock.textContent = !S.connected ? t('lockWaiting') : (S.allow ? t('lockOn') : t('lockOff'));
+  lock.hidden = S.connected && S.allow;
+  $('#sBoard').classList.toggle('is-locked', !(S.connected && S.allow));
+}
+function syncTools() {
+  const b = activeBoard(); if (!b) return;
+  $$('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === b.style.tool)));
+  $$('[data-c]').forEach((x) => x.setAttribute('aria-pressed', String(PAL[+x.dataset.c] === b.style.color)));
+  $$('[data-size]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.size === b.style.size)));
+}
+function syncButtons() {
+  if (TB) {
+    $('#tUndo').disabled = !TB.hist.length; $('#tRedo').disabled = !TB.redoS.length;
+    $('#tClear').disabled = !(TB.pages[TB.p] || []).length;
+    const n = TB.pages.length;
+    $('#tPageLbl').textContent = t('pageOf', { n: TB.p + 1, m: n });
+    $('#tPrev').disabled = TB.p <= 0; $('#tNext').disabled = TB.p >= n - 1;
+  }
+  if (SB) { $('#sUndo').disabled = !SB.hist.length; $('#sRedo').disabled = !SB.redoS.length; }
+}
+function renderPeople() {
+  const list = $('#pList'); list.replaceChildren();
+  const arr = [...T.roster.values()];
+  arr.forEach((r) => list.append(h('li', {},
+    h('span', { class: 'dot', style: 'background:' + r.color }),
+    h('span', { class: 'grow-txt' }, h('strong', { text: r.name }), h('span', { class: 'email', text: r.email })),
+    h('span', { class: 'count-badge', text: '⭐ ' + r.stars })
+  )));
+  $('#pEmpty').hidden = arr.length > 0;
+  const sel = $('#pTarget'), cur = sel.value;
+  sel.replaceChildren(h('option', { value: 'all', text: t('allClass') }), ...arr.map((r) => h('option', { value: r.email, text: r.name })));
+  if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  $('#countChip').textContent = t('studentsCount', { n: arr.length });
+}
+function renderQTeacher() {
+  const q = T.q, box = $('#qResults');
+  box.replaceChildren();
+  $('#qState').textContent = !q ? t('qNone') : (T.reveal ? t('qRevealed') : (T.closed ? t('qClosed') : t('qOpen')));
+  $('#qClose').disabled = !q || T.closed;
+  $('#qReveal').disabled = !q;
+  $('#qNew').disabled = !q;
+  if (!q) return;
+  const list = [...T.resp.entries()];
+  if (q.kind === 'mc') {
+    const counts = q.opts.map(() => 0);
+    list.forEach(([, r]) => { if (r.choice != null) counts[r.choice]++; });
+    const total = list.length || 1;
+    q.opts.forEach((o, i) => box.append(h('div', { class: 'bar-row' },
+      h('span', { text: LET[i] + '. ' + o + (q.correct === i ? ' ✓ ' + t('correctTag') : '') }),
+      h('strong', { text: String(counts[i]) }),
+      h('div', { class: 'meter' + (q.correct === i ? ' ok' : '') }, h('i', { style: '--w:' + Math.round(counts[i] / total * 100) + '%' }))
+    )));
+  }
+  box.append(h('p', { class: 'label', text: t('qCount', { n: list.length }) }));
+  if (!list.length) box.append(h('p', { class: 'note', text: t('qNoAnswers') }));
+  list.forEach(([email, r]) => {
+    const who = h('div', { class: 'resp-who' }, h('strong', { text: r.name }),
+      q.kind === 'mc' ? h('span', { class: 'label', text: LET[r.choice] || '' }) : h('span', { class: 'resp-text', text: r.text }));
+    const row = h('div', { class: 'resp' }, who);
+    if (q.kind === 'mc') { if (r.ok !== null && r.ok !== undefined) row.append(h('span', { class: 'mark', text: r.ok ? '✅' : '❌' })); }
+    else {
+      row.append(h('button', { class: 'btn mini' + (r.ok === true ? ' on' : ''), type: 'button', 'aria-label': 'ok', onclick: () => markResp(email, true), text: '✅' }));
+      row.append(h('button', { class: 'btn mini' + (r.ok === false ? ' on' : ''), type: 'button', 'aria-label': 'no', onclick: () => markResp(email, false), text: '❌' }));
+    }
+    box.append(row);
+  });
+}
+function markResp(email, ok) {
+  const r = T.resp.get(email); if (!r || !T.q) return;
+  r.ok = ok; send({ t: 'mark', qid: T.q.id, to: email, ok });
+  renderQTeacher();
+}
+function renderSQ() {
+  const q = S.q, opts = $('#sQOpts'), short = $('#sQShort'), st = $('#sQStatus'), qt = $('#sQText');
+  opts.replaceChildren();
+  if (!q) {
+    qt.textContent = ''; opts.hidden = true; short.hidden = true;
+    st.textContent = t('sNoQ'); st.className = 'status'; return;
+  }
+  qt.textContent = q.text;
+  const can = S.connected && !S.qClosed;
+  if (q.kind === 'mc') {
+    opts.hidden = false; short.hidden = true;
+    q.opts.forEach((o, i) => {
+      const b = h('button', { type: 'button', class: 'qopt', 'aria-pressed': S.myAns && S.myAns.choice === i, disabled: !can, onclick: () => pickAnswer(i) },
+        h('span', { class: 'lt', text: LET[i] }), h('span', { text: o }));
+      if (S.qReveal && q.correct === i) b.classList.add('right');
+      else if (S.qReveal && S.myAns && S.myAns.choice === i && q.correct !== i) b.classList.add('wrong');
+      opts.append(b);
+    });
+  } else {
+    opts.hidden = true; short.hidden = false;
+    $('#sQInput').disabled = !can; $('#sQSend').disabled = !can;
+  }
+  let msg = '', cls = 'status';
+  if (S.mark !== null && S.mark !== undefined) { msg = S.mark ? t('sRight') : t('sWrong'); cls += S.mark ? ' good' : ' bad'; }
+  else if (S.qReveal && q.kind === 'mc' && S.myAns) {
+    const ok = S.myAns.choice === q.correct;
+    msg = ok ? t('sRight') : t('sWrong') + ' · ' + t('sCorrectWas', { a: q.opts[q.correct] });
+    cls += ok ? ' good' : ' bad';
+  }
+  else if (S.myAns) msg = t('sAnsSent') + ' · ' + (S.qClosed ? t('sClosedNo') : t('sWait'));
+  else if (S.qClosed) msg = t('sClosedNo');
+  else msg = t('sOpen');
+  st.textContent = msg; st.className = cls;
+}
+function pickAnswer(i) {
+  if (!S.q || !S.connected || S.qClosed) return;
+  S.myAns = { choice: i };
+  send({ t: 'ans', qid: S.q.id, choice: i, name: ME.name });
+  renderSQ();
+}
+function sendShortAnswer() {
+  const v = $('#sQInput').value.trim();
+  if (!v || !S.q || !S.connected || S.qClosed) return;
+  S.myAns = { text: v };
+  send({ t: 'ans', qid: S.q.id, text: v, name: ME.name });
+  renderSQ();
+}
+function buildStickers() {
+  const host = $('#pStickers'); host.replaceChildren();
+  STICKERS.forEach((sd, i) => host.append(h('button', { class: 'sticker', type: 'button', onclick: () => sendSticker(i) },
+    h('span', { class: 'st-e', text: sd.e, 'aria-hidden': 'true' }), h('span', { text: sLabel(sd) }))));
+}
+function buildPalette() {
+  ['#tColors', '#sColors'].forEach((sel) => {
+    const host = $(sel); host.replaceChildren();
+    PAL.forEach((c, i) => host.append(h('button', { class: 'sw', type: 'button', 'data-c': i, title: COLOR_NAMES[lang][i], 'aria-label': COLOR_NAMES[lang][i],
+      onclick: () => { const b = activeBoard(); if (b) { b.style.color = PAL[i]; syncTools(); } } },
+      h('i', { style: 'background:' + c }))));
+  });
+}
+
+/* ---------- teacher ---------- */
+function resetTeacher() {
+  T.allow = false; T.dict = null; T.q = null; T.closed = false; T.reveal = false; T.resp = new Map(); T.roster = new Map();
+  showDict({ on: false });
+  $('#tAllow').checked = false;
+  TB.setPages([[]], 0);
+}
+function teacherConnect(code) {
+  roomCode = code;
+  conn = Backend.live.connect(code, onTeacherMsg);
+}
+function startTeacher(user, code) {
+  teardown();
+  ME = user; resetTeacher();
+  TB.style.color = PAL[0];
+  teacherConnect(code);
+  showScreen('teacher');
+  renderPeople(); renderQTeacher(); renderDictStatus();
+  send({ t: 'who' });
+  if (!Backend.live.supported) toast(t('noSync'));
+}
+function newRoom() {
+  if (!ME || ME.role !== 'teacher') return;
+  if (conn) { send({ t: 'bye' }); conn.close(); conn = null; }
+  const code = Backend.rooms.create(ME);
+  resetTeacher();
+  teacherConnect(code);
+  renderRoom(); renderPeople(); renderQTeacher(); renderDictStatus(); syncButtons();
+  send({ t: 'who' });
+}
+function snapshot(email) {
+  const r = T.resp.get(email);
+  const d = T.dict && (!T.dict.until || T.dict.until > Date.now())
+    ? { on: true, text: T.dict.text, sec: T.dict.until ? Math.ceil((T.dict.until - Date.now()) / 1000) : 0, speak: false }
+    : null;
+  return { pages: TB.pages, p: TB.p, allow: T.allow, dict: d, q: qPublic(T.reveal), closed: T.closed, reveal: T.reveal, mk: r && r.ok !== null && r.ok !== undefined ? r.ok : null };
+}
+function onTeacherMsg(m) {
+  switch (m.t) {
+    case 'hello': {
+      const prev = T.roster.get(m.from);
+      T.roster.set(m.from, { email: m.from, name: (m.u && m.u.name) || m.from, color: (m.u && m.u.color) || PAL[1], stars: prev ? prev.stars : 0 });
+      send({ t: 'state', to: m.from, s: snapshot(m.from) });
+      renderPeople();
+      break;
+    }
+    case 'leave': T.roster.delete(m.from); renderPeople(); break;
+    case 'ans': {
+      const q = T.q;
+      if (!q || m.qid !== q.id || T.closed) break;
+      const prev = T.resp.get(m.from) || {};
+      const choice = q.kind === 'mc' ? m.choice : null;
+      const ok = (q.kind === 'mc' && q.correct !== null && q.correct !== undefined) ? (m.choice === q.correct) : (prev.ok ?? null);
+      T.resp.set(m.from, { name: m.name || m.from, choice, text: m.text || '', ok });
+      if (!T.roster.has(m.from)) T.roster.set(m.from, { email: m.from, name: m.name || m.from, color: PAL[1], stars: 0 });
+      renderQTeacher(); renderPeople();
+      break;
+    }
+    case 'stroke': {
+      if (!T.allow || !m.s || !m.s.id) break;
+      m.s.by = m.from;
+      if (TB.remoteStroke(m.p, m.s)) send({ t: 'stroke', p: m.p, s: m.s });
+      break;
+    }
+    case 'erase': {
+      const gone = TB.removeOwned(m.p, m.ids || [], m.from);
+      if (gone.length) send({ t: 'erase', p: m.p, ids: gone });
+      break;
+    }
+  }
+}
+function qPublic(reveal) {
+  const q = T.q; if (!q) return null;
+  return { id: q.id, text: q.text, kind: q.kind, opts: q.opts, correct: reveal ? q.correct : undefined };
+}
+function renderDictStatus() {
+  const d = T.dict;
+  $('#dStatus').textContent = d && d.until !== undefined && (!d.until || d.until > Date.now()) ? t('dictShowing') : t('dictNone');
+}
+function dictShow() {
+  const text = $('#dText').value.trim();
+  if (!text) { toast(t('dictNeed')); return; }
+  const timed = $('input[name=dmode]:checked').value === 'timed';
+  const sec = timed ? clamp(parseInt($('#dSecs').value, 10) || 10, 3, 120) : 0;
+  const speakIt = $('#dSpeak').checked;
+  T.dict = { text, until: sec ? Date.now() + sec * 1000 : 0 };
+  send({ t: 'dict', on: true, text, sec, speak: speakIt });
+  showDict({ on: true, text, sec, speak: speakIt });
+  renderDictStatus();
+}
+function dictHide() {
+  T.dict = null;
+  send({ t: 'dict', on: false });
+  showDict({ on: false });
+  renderDictStatus();
+}
+function qPost() {
+  const text = $('#qText').value.trim(), err = $('#qErr');
+  err.textContent = '';
+  if (!text) { err.textContent = t('qErrText'); return; }
+  const kind = $('input[name=qkind]:checked').value;
+  let opts = [], correct = null;
+  if (kind === 'mc') {
+    const sel = +$('input[name=qcorrect]:checked').value;
+    const list = $$('#qOpts .qin').map((inp, i) => ({ v: inp.value.trim(), i })).filter((o) => o.v);
+    if (list.length < 2) { err.textContent = t('qErrOpts'); return; }
+    const ci = list.findIndex((o) => o.i === sel);
+    if (ci < 0) { err.textContent = t('qErrCorrect'); return; }
+    opts = list.map((o) => o.v); correct = ci;
+  }
+  T.q = { id: uid(), text, kind, opts, correct };
+  T.resp = new Map(); T.closed = false; T.reveal = false;
+  send({ t: 'q', q: qPublic(false), closed: false, reveal: false });
+  renderQTeacher();
+}
+function qClose() { if (!T.q) return; T.closed = true; send({ t: 'q', q: qPublic(T.reveal), closed: true, reveal: T.reveal }); renderQTeacher(); }
+function qReveal() { if (!T.q) return; T.reveal = true; send({ t: 'q', q: qPublic(true), closed: T.closed, reveal: true }); renderQTeacher(); }
+function qNew() { T.q = null; T.resp = new Map(); T.closed = false; T.reveal = false; send({ t: 'q', q: null }); renderQTeacher(); }
+function sendSticker(k) {
+  const to = $('#pTarget').value || 'all';
+  send({ t: 'sticker', to, k });
+  if (to === 'all') T.roster.forEach((r) => { r.stars++; });
+  else { const r = T.roster.get(to); if (r) r.stars++; }
+  popSticker(STICKERS[k].e, sLabel(STICKERS[k]));
+  chime(); renderPeople();
+}
+
+/* ---------- student ---------- */
+function startStudent(user, code) {
+  teardown();
+  ME = user; roomCode = code;
+  S.connected = false; S.allow = false; S.q = null; S.myAns = null; S.mark = null; S.qClosed = false; S.qReveal = false;
+  S.stars = Backend.kv.get('stars:' + code + ':' + user.email) || 0;
+  SB.style.color = user.color; SB.setPages([[]], 0);
+  conn = Backend.live.connect(code, onStudentMsg);
+  showScreen('student');
+  renderStars(); renderSQ(); renderConn();
+  hello();
+  startHelloTimer();
+  if (!Backend.live.supported) toast(t('noSync'));
+}
+function hello() { send({ t: 'hello', u: { name: ME.name, color: ME.color } }); }
+function startHelloTimer() {
+  clearInterval(S.helloTimer);
+  S.helloTimer = setInterval(() => { if (!S.connected) hello(); }, 2000);
+}
+function setQ(q, closed, reveal) {
+  if (!q) S.q = null;
+  else {
+    if (!S.q || S.q.id !== q.id) { S.myAns = null; S.mark = null; }
+    S.q = q;
+  }
+  S.qClosed = !!closed; S.qReveal = !!reveal;
+  renderSQ();
+}
+function setAllow(v) { S.allow = !!v; renderConn(); }
+function gainStar(k) {
+  S.stars++; Backend.kv.set('stars:' + roomCode + ':' + ME.email, S.stars);
+  renderStars();
+  const sd = STICKERS[k] || STICKERS[0];
+  popSticker(sd.e, sLabel(sd)); chime(); toast(t('starsGot'));
+}
+function onStudentMsg(m) {
+  if (m.to && m.to !== 'all' && ME && m.to !== ME.email) return;
+  switch (m.t) {
+    case 'who': hello(); break;
+    case 'state': {
+      S.connected = true; clearInterval(S.helloTimer);
+      SB.setPages(m.s.pages, m.s.p);
+      setAllow(m.s.allow);
+      setQ(m.s.q, m.s.closed, m.s.reveal);
+      if (m.s.mk !== null && m.s.mk !== undefined) { S.mark = m.s.mk; renderSQ(); }
+      showDict(m.s.dict ? { on: true, text: m.s.dict.text, sec: m.s.dict.sec, speak: false } : { on: false });
+      renderConn(); syncButtons();
+      break;
+    }
+    case 'page': SB.ensure(m.n - 1); SB.setPage(m.p); syncButtons(); break;
+    case 'stroke': if (m.s) SB.remoteStroke(m.p, m.s); break;
+    case 'erase': SB.remoteErase(m.p, m.ids || []); break;
+    case 'allow': setAllow(m.v); break;
+    case 'dict': showDict(m); break;
+    case 'q': setQ(m.q, m.closed, m.reveal); break;
+    case 'mark': if (m.to === ME.email) { S.mark = !!m.ok; renderSQ(); } break;
+    case 'sticker': if (m.to === 'all' || m.to === ME.email) gainStar(m.k); break;
+    case 'bye':
+      S.connected = false; renderConn(); startHelloTimer();
+      toast(t('teacherLeft'));
+      break;
+  }
+}
+
+/* ---------- session ---------- */
+function teardown() {
+  clearInterval(S.helloTimer);
+  if (conn) {
+    if (ME && ME.role === 'teacher') send({ t: 'bye' });
+    else if (ME) send({ t: 'leave' });
+    conn.close(); conn = null;
+  }
+  S.connected = false;
+  showDict({ on: false });
+}
+function logout() {
+  teardown();
+  Backend.auth.signOut();
+  ME = null; roomCode = null;
+  showScreen('login');
+}
+function doLogin() {
+  const name = $('#inName').value.trim();
+  const email = $('#inEmail').value.trim().toLowerCase();
+  const code = $('#inCode').value.trim().toUpperCase();
+  const err = $('#loginErr');
+  err.textContent = '';
+  if (name.length < 2) { err.textContent = t('errName'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = t('errEmail'); return; }
+  if (LOGIN_ROLE === 'teacher') {
+    const user = { email, name, role: 'teacher', color: PAL[0] };
+    const existing = Backend.rooms.forTeacher(email);
+    const c = existing || Backend.rooms.create(user);
+    Backend.auth.signIn(user);
+    startTeacher(user, c);
+  } else {
+    if (!code) { err.textContent = t('errCode'); return; }
+    if (!Backend.rooms.find(code)) { err.textContent = t('errRoom'); return; }
+    const user = { email, name, role: 'student', color: studentColor(email) };
+    Backend.auth.signIn(user);
+    startStudent(user, code);
+  }
+}
+
+/* ---------- export (client side) ---------- */
+function pageCanvas(list, scale) {
+  const cv = document.createElement('canvas'); cv.width = Math.round(VW * scale); cv.height = Math.round(VH * scale);
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  for (const st of list || []) paintStroke(ctx, st);
+  return cv;
+}
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.append(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
+}
+async function exportPng() {
+  const cv = pageCanvas(TB.pages[TB.p], 1.6);
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  if (blob) download(blob, 'smart-board-' + (TB.p + 1) + '.png');
+}
+function buildPdf(imgs, pw, ph) {
+  const enc = new TextEncoder(), chunks = [], offs = [];
+  let off = 0;
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); off += b.length; };
+  const obj = (num, parts) => { offs[num] = off; push(num + ' 0 obj\n'); parts.forEach((p) => push(p)); push('\nendobj\n'); };
+  const n = imgs.length;
+  push('%PDF-1.4\n');
+  obj(1, ['<< /Type /Catalog /Pages 2 0 R >>']);
+  obj(2, ['<< /Type /Pages /Kids [' + imgs.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ') + '] /Count ' + n + ' >>']);
+  imgs.forEach((im, i) => {
+    const pg = 3 + 3 * i, ct = 4 + 3 * i, im0 = 5 + 3 * i;
+    obj(pg, ['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + im0 + ' 0 R >> >> /Contents ' + ct + ' 0 R >>']);
+    const content = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+    obj(ct, ['<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream']);
+    obj(im0, ['<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>\nstream\n', im.bytes, '\nendstream']);
+  });
+  const total = 3 + 3 * n, xref = off;
+  let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  push(x);
+  push('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+async function exportPdf() {
+  toast(t('preparing'));
+  const imgs = [];
+  for (let i = 0; i < TB.pages.length; i++) {
+    const cv = pageCanvas(TB.pages[i], 1.6);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9));
+    if (!blob) continue;
+    imgs.push({ bytes: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height });
+  }
+  if (imgs.length) download(buildPdf(imgs, 960, 720), 'smart-board.pdf');
+}
+
+/* ---------- i18n apply ---------- */
+function applyI18n() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('appName') + ' · Smart Board';
+  $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  $$('[data-i18n-ph]').forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  $$('[data-i18n-title]').forEach((el) => { const s = t(el.dataset.i18nTitle); el.title = s; el.setAttribute('aria-label', s); });
+  $('#qText').value = $('#qText').value || '';
+  buildPalette(); buildStickers();
+  renderRoom(); renderPeople(); renderQTeacher(); renderSQ(); renderStars(); renderConn(); renderDictStatus(); syncTools(); syncButtons();
+  if (screen === 'teacher') { $('#roomChip').title = t('copied'); }
+}
+
+/* ---------- init ---------- */
+function init() {
+  lang = Backend.kv.get('lang') || 'ar';
+  TB = new Board($('#tBoard'), {
+    owner: () => ME ? ME.email : '', canDraw: () => true, ownOnly: false, textEl: $('#tText'),
+    onEmit: (m) => send(m), onChange: () => syncButtons()
+  });
+  SB = new Board($('#sBoard'), {
+    owner: () => ME ? ME.email : '', canDraw: () => S.connected && S.allow, ownOnly: true, textEl: null,
+    onEmit: (m) => send(m), onChange: () => syncButtons()
+  });
+
+  // login
+  $$('#roleSeg [data-role]').forEach((b) => b.addEventListener('click', () => {
+    LOGIN_ROLE = b.dataset.role;
+    $$('#roleSeg [data-role]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    $('#codeWrap').hidden = LOGIN_ROLE !== 'student';
+    $('#loginErr').textContent = '';
+  }));
+  $('#loginBtn').addEventListener('click', doLogin);
+  ['#inName', '#inEmail', '#inCode'].forEach((s) => $(s).addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); }));
+  const last = Backend.auth.current();
+  if (last) {
+    $('#inName').value = last.name || ''; $('#inEmail').value = last.email || '';
+    LOGIN_ROLE = last.role === 'student' ? 'student' : 'teacher';
+    $$('#roleSeg [data-role]').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.role === LOGIN_ROLE)));
+    $('#codeWrap').hidden = LOGIN_ROLE !== 'student';
+  }
+
+  // top bar
+  $('#logoutBtn').addEventListener('click', logout);
+  $('#newRoomBtn').addEventListener('click', newRoom);
+  $('#roomChip').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(roomCode || ''); toast(t('copied')); }
+    catch (e) { toast(t('copyFail')); }
+  });
+  $('#langBtn').addEventListener('click', () => { lang = lang === 'ar' ? 'en' : 'ar'; Backend.kv.set('lang', lang); applyI18n(); });
+
+  // board tools (both screens)
+  $$('[data-tool]').forEach((b) => b.addEventListener('click', () => { const bd = activeBoard(); if (bd) { bd.style.tool = b.dataset.tool; syncTools(); } }));
+  $$('[data-size]').forEach((b) => b.addEventListener('click', () => { const bd = activeBoard(); if (bd) { bd.style.size = b.dataset.size; syncTools(); } }));
+  $('#tUndo').addEventListener('click', () => TB.undo());
+  $('#tRedo').addEventListener('click', () => TB.redo());
+  $('#tClear').addEventListener('click', () => TB.clearPage());
+  $('#tPrev').addEventListener('click', () => { TB.setPage(Math.max(0, TB.p - 1)); send({ t: 'page', p: TB.p, n: TB.pages.length }); });
+  $('#tNext').addEventListener('click', () => { TB.setPage(Math.min(TB.pages.length - 1, TB.p + 1)); send({ t: 'page', p: TB.p, n: TB.pages.length }); });
+  $('#tAddPage').addEventListener('click', () => { TB.ensure(TB.pages.length); TB.setPage(TB.pages.length - 1); send({ t: 'page', p: TB.p, n: TB.pages.length }); });
+  $('#tPng').addEventListener('click', exportPng);
+  $('#tPdf').addEventListener('click', exportPdf);
+  $('#tAllow').addEventListener('change', (e) => {
+    T.allow = e.target.checked; send({ t: 'allow', v: T.allow });
+    toast(T.allow ? t('allowDraw') : t('lockedDraw'));
+  });
+  $('#sUndo').addEventListener('click', () => SB.undo());
+  $('#sRedo').addEventListener('click', () => SB.redo());
+
+  // side tabs
+  $$('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
+    $$('.tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('#pDict').hidden = b.dataset.tab !== 'dict';
+    $('#pQ').hidden = b.dataset.tab !== 'q';
+    $('#pPeople').hidden = b.dataset.tab !== 'people';
+  }));
+  $('#dShow').addEventListener('click', dictShow);
+  $('#dHide').addEventListener('click', dictHide);
+  $$('input[name=qkind]').forEach((r) => r.addEventListener('change', () => { $('#qOpts').hidden = $('input[name=qkind]:checked').value !== 'mc'; }));
+  $('#qPost').addEventListener('click', qPost);
+  $('#qClose').addEventListener('click', qClose);
+  $('#qReveal').addEventListener('click', qReveal);
+  $('#qNew').addEventListener('click', qNew);
+  $('#qText').value = '';
+  $('#qText').placeholder = t('qDefault');
+  $$('.qin').forEach((inp, i) => { inp.value = ['5', '6', '7', '8'][i]; });
+  $('#qText').addEventListener('keydown', (e) => { if (e.key === 'Enter') qPost(); });
+
+  // student
+  $('#sQSend').addEventListener('click', sendShortAnswer);
+  $('#sQInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendShortAnswer(); });
+
+  // leaving the page
+  window.addEventListener('pagehide', () => {
+    if (!conn || !ME) return;
+    send(ME.role === 'teacher' ? { t: 'bye' } : { t: 'leave' });
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      e.preventDefault(); const b = activeBoard(); if (!b) return;
+      if (e.shiftKey) b.redo(); else b.undo();
+    }
+  });
+
+  applyI18n();
+  showScreen('login');
+  if (!Backend.live.supported) { /* warned on entry */ }
+}
+init();
+})();
+</script>
+</body>
+</html>
